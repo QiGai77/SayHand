@@ -32,9 +32,15 @@ jobs:
         run: cargo +stable test --locked --bin sayhand workflow
       - name: Exact-frame encoding cache
         run: cargo +stable test --locked --bin sayhand encode_cache
-      - name: Turbo animation path
-        run: cargo +stable test --locked --bin sayhand turbo_visual_travel
+      - name: Existing Fast animation and native input safety
+        run: cargo +stable test --locked --bin sayhand fast_visual_travel
+      - name: Fast exact input and focus regression
+        run: cargo +stable test --locked --bin sayhand fast_default_still_clicks
+      - name: Default speed migration and preservation of explicit settings
+        run: cargo +stable test --locked --bin sayhand an_update_makes_it_quicker
       - name: Settings speed compatibility
         run: cargo +stable test --locked --bin sayhand the_names_of_the_three_speeds_are_still_understood
       - name: Built-in operation playbook routing and wire integration
         run: cargo +stable test --locked --bin sayhand operation_profiles
+      - name: Original two pointer settings
+        run: cargo +stable test --locked --bin sayhand fast_modes_ui

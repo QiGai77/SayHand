@@ -274,11 +274,11 @@ SayHand was designed and developed by [Lenfaa](https://github.com/Lenfaa).
 
 [MIT](LICENSE). Not affiliated with or endorsed by OpenAI or DeepSeek. Product names belong to their owners.
 
-### Local workflow memory and Turbo pointer
+### Local workflow memory and faster execution
 
 After a completed real task, type `/learn NAME`; type the exact saved name or `/workflow NAME` next time. Saved steps are bounded, user-selected historical navigation hints, never a macro, screenshot, remembered coordinates, typed values or prior authorization. Current-screen checks and confirmations remain in place. Incomplete, failed, rehearsal, simulated or manually interrupted tasks are not saved. List and forget with `/workflows` and `/forget-workflow NAME`, or open Workflow memory from Custom instructions. Workflows and usage records are managed separately; the workflow page provides an explicit clear-all confirmation.
 
-Turbo shortens only the cosmetic virtual-pointer travel animation. Actual input checks, dragging, typing, user take-over and confirmation rules do not change. Concurrent requests can reuse a single short-lived JPEG/data-URL encoding of the exact same immutable frame, resolution, quality and red-cross overlay. It is never a substitute for fresh evidence.
+The existing Fast setting now defaults to shorter cosmetic virtual-pointer travel; custom timings are preserved, Slow is unchanged, and there is no additional speed mode. Actual input checks, dragging, typing, user take-over and confirmation rules do not change. Concurrent requests can reuse a single short-lived JPEG/data-URL encoding of the exact same immutable frame, resolution, quality and red-cross overlay. It is never a substitute for fresh evidence.
 
 ### Built-in Windows and engineering UI playbooks
 

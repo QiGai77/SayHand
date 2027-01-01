@@ -93,9 +93,9 @@ usd_per_hour = 0.058               # for cost tracking only
 [mouse]
 size = 18                          # height of the pointer in px at 100% scaling
 rest_s = 0.5                       # the pointer stays during a task, then returns to the ball after this many seconds
-speed = "fast"                     # how the pointer moves: turbo | fast | slow; turbo shortens only visual pointer travel
-fast_ms = [55, 75, 140]            # how long it takes on its way with speed = "fast", in ms: for any way, more for each 1000 px, and at most. It never presses before it is there
-in_a_row_ms = [40, 60, 110]        # the same from one step of an answer to the next
+speed = "fast"                     # how the pointer moves: fast | slow; fast has shorter visual travel
+fast_ms = [8, 12, 28]               # how long it takes on its way with speed = "fast", in ms: for any way, more for each 1000 px, and at most. It never presses before it is there
+in_a_row_ms = [6, 9, 24]            # the same from one step of an answer to the next
 slow_ms = [380, 800, 1300]         # the same with speed = "slow"
 still_ms = 50                      # borrow the system pointer once the user has kept it still this long
 patience_ms = 2000                 # give up on a click after waiting this long for the pointer

@@ -37,10 +37,9 @@ macro_rules! lines {
 pub enum Speed {
     #[serde(alias = "deliberate")]
     Slow,
-    #[serde(alias = "balanced")]
+    // Accept the short-lived draft spelling as the existing fast setting.
+    #[serde(alias = "balanced", alias = "turbo")]
     Fast,
-    /// Only the cosmetic pointer movement is shorter; all input safety checks remain.
-    Turbo,
 }
 
 /// How long our own pointer takes for its way: ms for any way, more for each 1000 px, and at most.
@@ -122,7 +121,7 @@ section!(App { language: Language = Language::Auto, proxy: String = String::new(
 section!(Memory { keep_days: u32 = 7 });
 section!(Hotkeys { toggle: String = "ctrl+alt+shift+f9".into(), confirm: String = "ctrl+alt+shift+enter".into(), talk: String = "f8".into() });
 section!(Audio { microphone: String = String::new() });
-section!(Mouse { size: u32 = 18, rest_s: f64 = 0.5, speed: Speed = Speed::Fast, fast_ms: Way = [55.0, 75.0, 140.0], in_a_row_ms: Way = [40.0, 60.0, 110.0], slow_ms: Way = [380.0, 800.0, 1300.0], still_ms: u64 = 50, patience_ms: u64 = 2000, stroke_ms: u64 = 60 });
+section!(Mouse { size: u32 = 18, rest_s: f64 = 0.5, speed: Speed = Speed::Fast, fast_ms: Way = [8.0, 12.0, 28.0], in_a_row_ms: Way = [6.0, 9.0, 24.0], slow_ms: Way = [380.0, 800.0, 1300.0], still_ms: u64 = 50, patience_ms: u64 = 2000, stroke_ms: u64 = 60 });
 section!(Keyboard { letter_ms: u64 = 15 });
 section!(Model {
     provider: String = OPENAI.into(), session: bool = true, look_back_s: u64 = 0, look_back_per_s: u32 = 10, look_back_screens: usize = 8, stay_large: u32 = 2, max_parallel: usize = 1, hedge_ms: u64 = 2500,
@@ -1045,7 +1044,7 @@ mod tests {
             "[model]\nprovider = \"cheap\"\n[provider.cheap]\napi = \"openai\"\nmodel = \"m\"",
         ]
         .map(|t| read(t).unwrap());
-        assert!(all.iter().all(|c| values(c) == (0, 1, 300, 2000, 700, 100, [55.0, 75.0, 140.0]) && c.provider.effort == "none"));
+        assert!(all.iter().all(|c| values(c) == (0, 1, 300, 2000, 700, 100, [8.0, 12.0, 28.0]) && c.provider.effort == "none"));
         assert_eq!(all.each_ref().map(|c| c.provider.remembers()), [true, false, false, true]);
         assert_eq!((all[0].provider.tier.as_str(), all[3].provider.name.as_str()), (FAST, "cheap"));
         // only whether something may be asked beside an older question depends on the speed, and a line of its own in the file wins
@@ -1251,11 +1250,17 @@ mod tests {
     fn the_names_of_the_three_speeds_are_still_understood() {
         let speed = |name: &str| Config::parse(&format!("[mouse]\nspeed = {name:?}"), None).unwrap().mouse.speed;
         assert_eq!(["fast", "balanced", "slow", "deliberate"].map(speed), [Speed::Fast, Speed::Fast, Speed::Slow, Speed::Slow]);
-        assert_eq!(speed("turbo"), Speed::Turbo);
+        assert_eq!(speed("turbo"), Speed::Fast);
         assert_eq!(Config::default().mouse.speed, Speed::Fast);
         // whoever never touched it gets the new line with the next version
         let now = renew("[mouse]\nspeed = \"balanced\"\n", "[mouse]\nspeed = \"balanced\"\n", include_str!("../defaults/settings.toml"));
         assert!(now.contains("speed = \"fast\""), "{now}");
+    }
+
+    #[test]
+    fn operation_profiles_settings_default_and_opt_out() {
+        assert!(Config::default().model.operation_profiles);
+        assert!(!Config::parse("[model]\noperation_profiles = false\n", None).unwrap().model.operation_profiles);
     }
 
     #[test]
@@ -1316,13 +1321,18 @@ mod tests {
     fn an_update_makes_it_quicker_and_keeps_what_was_chosen() {
         let (old, new) = (include_str!("../testdata/settings-v0.3.0.toml"), include_str!("../defaults/settings.toml"));
         let is = |text: &str| { let c = read(text).unwrap(); (c.mouse.size, c.mouse.rest_s, c.mouse.fast_ms, c.mouse.in_a_row_ms, c.screen.quiet_ms, c.provider.keep_tokens) };
-        let quick = (18, 0.5, [55.0, 75.0, 140.0], [40.0, 60.0, 110.0], 100, 20000);
+        let quick = (18, 0.5, [8.0, 12.0, 28.0], [6.0, 9.0, 24.0], 100, 20000);
         assert!(old.contains("size = 20 ") && old.contains("quiet_ms = 150 "), "or this shows nothing");
         assert_eq!((is(&renew(old, old, new)), is(new), is("")), (quick, quick, quick));
         let own = |text: &str| with_line(&with_line(text, "mouse", "size", "24").unwrap(), "screen", "quiet_ms", "200").unwrap();
         assert_eq!(is(&renew(&own(old), old, new)), (24, quick.1, quick.2, quick.3, 200, quick.5));
         let later = with_line(&with_line(new, "mouse", "size", "20").unwrap(), "screen", "quiet_ms", "150").unwrap();
         assert_eq!(is(&renew(&later, new, new)), (20, quick.1, quick.2, quick.3, 150, quick.5), "chosen after the update");
+        // The unchanged previous fast defaults are upgraded, not an explicit custom preference.
+        let previous = new.replace("[8, 12, 28]", "[55, 75, 140]").replace("[6, 9, 24]", "[40, 60, 110]");
+        assert_eq!(is(&renew(&previous, &previous, new)), quick);
+        let own = with_line(&previous, "mouse", "fast_ms", "[90, 120, 250]").unwrap();
+        assert_eq!(is(&renew(&own, &previous, new)).2, [90.0, 120.0, 250.0]);
     }
 
     #[test]

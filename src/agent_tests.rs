@@ -4027,11 +4027,6 @@ async fn operation_profiles_reach_the_model_once_per_stateful_context() {
     assert!(!texts(&next).contains("[Built-in UI playbook:"), "{}", texts(&next));
 }
 
-#[test]
-fn operation_profiles_settings_default_and_opt_out() {
-    assert!(Config::default().model.operation_profiles);
-    assert!(!Config::parse("[model]\noperation_profiles = false\n", None).unwrap().model.operation_profiles);
-}
 
 /// Pin queued engineering keystrokes to the observed initial window, even when
 /// the step executor sees a different foreground after a native dialog opens.
