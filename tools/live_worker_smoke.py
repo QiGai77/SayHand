@@ -118,7 +118,7 @@ def actual_worker_windows(pid: int) -> int:
 
 def write_result(report, evidence):
     (evidence / "result.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(report, ensure_ascii=False), flush=True)
+    print(json.dumps(report, ensure_ascii=True), flush=True)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
             f.write("\n### Native desktop runtime smoke\n\n")
