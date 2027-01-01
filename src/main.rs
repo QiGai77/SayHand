@@ -72,6 +72,7 @@ mod wire;
 mod write_along;
 mod workflow;
 mod operation_profiles;
+mod provider_presets;
 mod encode_cache;
 
 use agent::{Agent, Ev, Hearing, Opts, Parts};

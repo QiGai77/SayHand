@@ -443,6 +443,7 @@ impl Accounts {
             "work": if has.has(Side::Work, hand) { hand.name() } else { "" },
             "hear": hears.map_or("", Who::name),
             "services": cfg.services().iter().map(service).collect::<Vec<_>>(),
+            "provider_presets": crate::provider_presets::all(),
             "service": {"work": own(Side::Work, hand == Who::Custom), "hear": own(Side::Hear, hears == Some(Who::Custom))},
             "acc": {"plan": chatgpt::mail().map(|m| json!({"mail": m})), "api": key(OPENAI), "deepseek": key(DEEPSEEK)},
             "lang": cfg.lang().name(),

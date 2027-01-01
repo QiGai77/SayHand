@@ -5,6 +5,8 @@ on:
       - "src/**"
       - "assets/settings.html"
       - "defaults/operation-profiles/**"
+      - "defaults/provider-presets.json"
+      - "tools/test_provider_catalog.cjs"
       - "defaults/settings.toml"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -44,3 +46,24 @@ jobs:
         run: cargo +stable test --locked --bin sayhand operation_profiles
       - name: Original two pointer settings
         run: cargo +stable test --locked --bin sayhand fast_modes_ui
+      - name: Provider templates and wire security
+        run: cargo +stable test --locked --bin sayhand provider_presets
+      - name: Live model list protocol fixture tests
+        run: cargo +stable test --locked --bin sayhand offers::tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install UI test driver outside the project
+        run: npm install --prefix "${{ runner.temp }}/sayhand-ui" --no-save --ignore-scripts playwright
+      - name: Render the settings provider catalog in an isolated browser
+        shell: pwsh
+        run: |
+          $env:NODE_PATH = "${{ runner.temp }}/sayhand-ui/node_modules"
+          $env:SAYHAND_UI_TEST_OUT = "${{ runner.temp }}/sayhand-ui-evidence"
+          node tools/test_provider_catalog.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: provider-settings-fixture
+          path: ${{ runner.temp }}/sayhand-ui-evidence/*.png
+          if-no-files-found: ignore

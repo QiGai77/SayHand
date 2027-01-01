@@ -163,7 +163,16 @@ pub fn show(what: &str) {
         "usage" => chatgpt::USAGE,
         "release" => crate::newest::LATEST,
         "webview2" => "https://developer.microsoft.com/microsoft-edge/webview2/",
-        _ => return,
+        _ => {
+            let (kind, id) = match what.split_once(':') { Some(x) => x, None => return };
+            let url = match kind {
+                "preset-doc" => crate::provider_presets::page(id, false),
+                "preset-key" => crate::provider_presets::page(id, true),
+                _ => None,
+            };
+            let Some(url) = url else { return };
+            url
+        },
     };
     unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(url), None, None, SW_SHOWNORMAL) };
 }
