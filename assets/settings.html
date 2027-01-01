@@ -308,6 +308,9 @@ const WORDS = {
     look_back_memory: "预计内存", "about-look_back": "预计内存为画面持续变化时的占用，画面静止时更少。",
     letter_ms: "打字间隔", "about-letter_ms": "每个字符之间的间隔。漏字或乱序时可调大。",
     size: "指针大小",
+    look: "指针外观", "about-look": "霓虹：亮色带光晕，移动时有流光拖尾，点击时有光环。经典：深色带浅色描边。", neon: "霓虹", classic: "经典",
+    color: "指针颜色", "about-color": "多个指针同时工作时，其余指针依次用剩下的颜色。", lime: "绿", cyan: "青", violet: "紫", pink: "粉", amber: "橙",
+    glow: "光晕强度", trail: "流光拖尾", "about-trail": "霓虹指针移动时，身后拖出一道渐隐的光。", pct: "%",
     ask_first: "发送、删除、付款前确认", "about-ask_first": "执行无法撤销的操作前先询问你。",
     latency: "延迟测试", "about-latency": "发送一次简短请求，不含截图。实际操作耗时更长。", speak: "请说话", write: "正在识别…", first: "出声到首字", whole: "说完到整句",
     // what can be added with one press: on the button, and as it is written down; … is for the user to fill in
@@ -336,6 +339,9 @@ const WORDS = {
     look_back_memory: "Memory:", "about-look_back": "The memory is an estimate for while the screen keeps changing. It is less when the screen is still.",
     letter_ms: "Typing interval", "about-letter_ms": "The time between two characters. Raise it if characters get lost or mixed up.",
     size: "Pointer size",
+    look: "Pointer look", "about-look": "Neon: bright, with light around it, a comet tail while it moves and a ring where it clicks. Classic: dark with a light edge.", neon: "Neon", classic: "Classic",
+    color: "Pointer color", "about-color": "When several pointers work at the same time, the others take the remaining colors in turn.", lime: "Lime", cyan: "Cyan", violet: "Violet", pink: "Pink", amber: "Amber",
+    glow: "Glow", trail: "Comet tail", "about-trail": "A fading trail of light behind the neon pointer while it moves.", pct: "%",
     ask_first: "Confirm send, delete, pay", "about-ask_first": "Asks you before it does something that can’t be undone.",
     latency: "Latency test", "about-latency": "Sends one short request without a screenshot. Real actions take longer.", speak: "Say something", write: "Transcribing…", first: "To the first word", whole: "To the full text",
     ideas: [["Take more initiative", "Take more initiative"], ["Talk less", "Talk less"], ["Ask me first", "Ask me before you do anything"], ["Teach me", "Teach me how, do not do it for me"], ["Browser: …", "Use … as my browser"]],
@@ -753,7 +759,7 @@ const ADVANCED = {
   model: [{ id: "effort" }, { id: "think" }, { id: "precise" }],
   waits: [{ id: "respond_ms", unit: "s", per: 1000 }, { id: "ask_every_ms", unit: "s", per: 1000 }, { id: "quiet_ms", unit: "s", per: 1000 }, { id: "go_on_s", unit: "s" }],
   back: [{ id: "look_back_s", unit: "s", also: showMemory }, { id: "look_back_per_s", unit: "pics", also: showMemory, only: "look_back_s" }],
-  hands: [{ id: "letter_ms", unit: "ms" }, { id: "size", unit: "px", look: () => el("span", { class: "pointer", html: ICON.pointer }) }, { id: "ask_first" }],
+  hands: [{ id: "letter_ms", unit: "ms" }, { id: "size", unit: "px", look: () => el("span", { class: "pointer", html: ICON.pointer }) }, { id: "look" }, { id: "color" }, { id: "glow", unit: "pct", per: 0.01 }, { id: "trail" }, { id: "ask_first" }],
 };
 function put(id, value) {
   state.advanced[id].value = value;

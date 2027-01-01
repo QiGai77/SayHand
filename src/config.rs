@@ -120,7 +120,24 @@ section!(App { language: Language = Language::Auto, proxy: String = String::new(
 section!(Memory { keep_days: u32 = 7 });
 section!(Hotkeys { toggle: String = "ctrl+alt+shift+f9".into(), confirm: String = "ctrl+alt+shift+enter".into(), talk: String = "f8".into() });
 section!(Audio { microphone: String = String::new() });
-section!(Mouse { size: u32 = 18, rest_s: f64 = 0.5, speed: Speed = Speed::Fast, fast_ms: Way = [55.0, 75.0, 140.0], in_a_row_ms: Way = [40.0, 60.0, 110.0], slow_ms: Way = [380.0, 800.0, 1300.0], still_ms: u64 = 50, patience_ms: u64 = 2000, stroke_ms: u64 = 60 });
+section!(Mouse { size: u32 = 18, rest_s: f64 = 0.5, speed: Speed = Speed::Fast, fast_ms: Way = [55.0, 75.0, 140.0], in_a_row_ms: Way = [40.0, 60.0, 110.0], slow_ms: Way = [380.0, 800.0, 1300.0], still_ms: u64 = 50, patience_ms: u64 = 2000, stroke_ms: u64 = 60, look: Look = Look::Neon, color: String = "lime".into(), glow: f64 = 1.0, trail: bool = true });
+
+/// How our own pointer looks.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Look {
+    /// Bright, in a color of its own, with light around it and a comet tail behind it.
+    Neon,
+    /// Dark with a light edge, as it was up to v0.4.0.
+    Classic,
+}
+
+impl Mouse {
+    /// How the neon pointer looks; None: the classic one. A color that is not understood is the usual one.
+    pub fn neon(&self) -> Option<crate::glow::Neon> {
+        (self.look == Look::Neon).then(|| crate::glow::Neon { color: crate::glow::named(&self.color).unwrap_or(crate::glow::LIME), glow: self.glow.clamp(0.0, 2.0) as f32, trail: self.trail })
+    }
+}
 section!(Keyboard { letter_ms: u64 = 15 });
 section!(Model {
     provider: String = OPENAI.into(), session: bool = true, look_back_s: u64 = 0, look_back_per_s: u32 = 10, look_back_screens: usize = 8, stay_large: u32 = 2, max_parallel: usize = 1, hedge_ms: u64 = 2500,

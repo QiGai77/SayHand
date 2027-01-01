@@ -14,6 +14,12 @@ Operate a Windows PC by voice. You say what you want; a model looks at screensho
 - **It does not take your mouse.** It has a pointer of its own and borrows the system pointer only for the moment of a click. Click or press a key and it stops; once you keep still it looks at the screen again and goes on.
 - **It works with any program.** It only sees screenshots and only sends mouse and keyboard input. No browser extension, no accessibility API.
 - **No window in your way.** There is only a small ball at the top of the screen. While it works, the name of the task and a stop button appear beside it.
+- **A neon pointer.** Its pointer is bright with a soft glow, draws a comet tail while it moves and sends out a ring of light where it clicks, so it is easy to follow on dark and light screens alike. Several pointers can work at once, each with a color and a label of its own. Color, glow and tail can be changed under Advanced, or switched back to the classic look.
+
+<p align="center">
+  <img src="docs/images/neon-colors.png" width="420" alt="The neon pointer in five colors, on dark and on light, the last one clicking">
+  <img src="docs/images/neon-parallel.png" width="560" alt="Four neon pointers working in different windows at once, each with a comet tail and a label: A, B, C, D">
+</p>
 
 Written in Rust. Works with OpenAI (an API key or a ChatGPT plan), DeepSeek, and custom APIs compatible with those of OpenAI or Anthropic.
 

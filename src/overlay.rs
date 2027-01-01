@@ -1,7 +1,12 @@
 //! The assistant's own mouse pointer: a small window that clicks pass through, that never takes the focus,
 //! and that is left out of screen captures so neither the model nor our own comparisons see it. It is there only while there is something
 //! to do, and goes to the top of the screen when that is over. There a bar says what is going on, with a button that stops it.
-use crate::annotate_window::Pill;
+//! It may be the neon pointer of `glow`: then there may also be several of them at the same time, each in a color of its own and with a label
+//! beside it that says what it does.
+use crate::annotate::{Draw, Rgb};
+use crate::annotate_window::{D2, Dib, Pill};
+use crate::glow::{self, Neon};
+use std::collections::{HashMap, VecDeque};
 use anyhow::{Context, Result};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -29,6 +34,8 @@ pub trait Pointer: Send + Sync {
     fn leave(&self) {}
     /// What stands at the top of the screen; None: nothing.
     fn bar(&self, _: Option<Bar>) {}
+    /// A few words beside it that say what it does; None: nothing. Only the neon pointer shows them.
+    fn tag(&self, _: Option<String>) {}
 }
 
 /// What stands in the middle of the upper edge of a screen.
@@ -243,31 +250,44 @@ pub fn way_in(to: (i32, i32), on: [i32; 4]) -> (i32, i32) {
     (to.0 + (dx * part).round() as i32, to.1 + (dy * part).round() as i32)
 }
 
+/// Each command is for one of the pointers, by its number; the first one is 0.
 enum Cmd {
-    At(i32, i32),
-    Press,
-    Stay,
-    Leave,
+    At(u8, i32, i32),
+    Press(u8),
+    Stay(u8),
+    Leave(u8),
+    Tag(u8, Option<String>),
     Bar(Option<Bar>),
 }
 
-pub struct Overlay(Sender<Cmd>);
+/// The pointers, as seen by one of them: this one is number `.1`.
+pub struct Overlay(Sender<Cmd>, u8);
+
+impl Overlay {
+    /// Another pointer beside this one, working at the same time. It has a color of its own; with the dark look there is only the first.
+    pub fn lane(&self, i: u8) -> Self {
+        Self(self.0.clone(), i)
+    }
+}
 
 impl Pointer for Overlay {
     fn at(&self, x: i32, y: i32) {
-        let _ = self.0.send(Cmd::At(x, y));
+        let _ = self.0.send(Cmd::At(self.1, x, y));
     }
     fn press(&self) {
-        let _ = self.0.send(Cmd::Press);
+        let _ = self.0.send(Cmd::Press(self.1));
     }
     fn stay(&self) {
-        let _ = self.0.send(Cmd::Stay);
+        let _ = self.0.send(Cmd::Stay(self.1));
     }
     fn leave(&self) {
-        let _ = self.0.send(Cmd::Leave);
+        let _ = self.0.send(Cmd::Leave(self.1));
     }
     fn bar(&self, b: Option<Bar>) {
         let _ = self.0.send(Cmd::Bar(b));
+    }
+    fn tag(&self, words: Option<String>) {
+        let _ = self.0.send(Cmd::Tag(self.1, words));
     }
 }
 
@@ -470,19 +490,21 @@ fn serve(mut w: Window, mut pill: Option<Pill>, stop: StopButton, rest: Duration
         let (mut moved, mut leave) = (false, false);
         while let Some(c) = next {
             match c {
-                Cmd::At(x, y) => {
+                Cmd::At(0, x, y) => {
                     busy = Instant::now();
                     if leaving.take().is_some() {
                         shown = false; // it may be half gone already
                     }
                     (w.at, moved, leave) = ((x, y), true, false);
                 }
-                Cmd::Press => {
+                Cmd::Press(0) => {
                     busy = Instant::now();
                     ripple = Some(busy);
                 }
-                Cmd::Stay => (stays, leave) = (true, false),
-                Cmd::Leave => (stays, leave) = (false, true),
+                Cmd::Stay(0) => (stays, leave) = (true, false),
+                Cmd::Leave(0) => (stays, leave) = (false, true),
+                // the dark pointer is only ever one, and says nothing
+                Cmd::At(..) | Cmd::Press(_) | Cmd::Stay(_) | Cmd::Leave(_) | Cmd::Tag(..) => {}
                 Cmd::Bar(b) => {
                     if let Some(p) = &mut pill {
                         stop.set(p.put(b.as_ref(), born.elapsed()));
@@ -537,19 +559,321 @@ fn serve(mut w: Window, mut pill: Option<Pill>, stop: StopButton, rest: Duration
 impl Overlay {
     /// The window lives on its own thread until this value is dropped.
     /// `size`: of the pointer in pixels at 100 % scaling. `rest`: so long after the last thing it did it goes by itself, unless a task is going on.
-    pub fn start(stop: StopButton, size: u32, rest: Duration) -> Result<Self> {
+    /// `neon`: how it looks; None: dark, with a light edge, and only ever one of them.
+    pub fn start(stop: StopButton, size: u32, rest: Duration, neon: Option<Neon>) -> Result<Self> {
         let ((tx, rx), (up_tx, up)) = (channel(), channel());
-        std::thread::spawn(move || match Window::new(size, scaling((0, 0))) {
-            Ok(w) => {
-                let _ = up_tx.send(Ok(()));
-                serve(w, Pill::new().ok(), stop, rest, rx)
-            }
-            Err(e) => drop(up_tx.send(Err(e))),
-        });
+        match neon {
+            None => std::thread::spawn(move || match Window::new(size, scaling((0, 0))) {
+                Ok(w) => {
+                    let _ = up_tx.send(Ok(()));
+                    serve(w, Pill::new().ok(), stop, rest, rx)
+                }
+                Err(e) => drop(up_tx.send(Err(e))),
+            }),
+            Some(n) => std::thread::spawn(move || match D2::new() {
+                Ok(d2) => {
+                    let _ = up_tx.send(Ok(()));
+                    Lanes { d2, neon: n, base: size as f32, rest, all: HashMap::new() }.serve(Pill::new().ok(), stop, rx)
+                }
+                Err(e) => drop(up_tx.send(Err(e))),
+            }),
+        };
         up.recv().context("光标窗口线程退出")??;
-        Ok(Self(tx))
+        Ok(Self(tx, 0))
     }
 }
+
+// ---- the neon pointers ----
+
+/// How long the ring of a click of a neon pointer runs, and how far back its tail reaches.
+const WAVE: Duration = Duration::from_millis(480);
+const COMET: Duration = Duration::from_millis(120);
+/// The words beside it: how high their letters are, and the plate around them (units).
+const TAG_FONT: f32 = 12.5;
+const TAG_HIGH: f32 = 26.0;
+
+/// A layered window as large as what it shows, which clicks pass through and captures leave out.
+struct Pane {
+    hwnd: HWND,
+    dib: Option<Dib>,
+    shown: bool,
+}
+
+impl Pane {
+    fn new() -> Result<Self> {
+        unsafe {
+            let module = GetModuleHandleW(None)?;
+            // the same class as the dark one: marks go right under windows of this class
+            let class = w!("sayhand pointer");
+            RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(proc), hInstance: module.into(), lpszClassName: class, ..Default::default() });
+            let ex = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW;
+            let hwnd = CreateWindowExW(ex, class, w!("sayhand pointer"), WS_POPUP, 0, 0, 0, 0, None, None, Some(module.into()), None)?;
+            let _ = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+            Ok(Self { hwnd, dib: None, shown: false })
+        }
+    }
+
+    /// Premultiplied BGRA, `w` by `h`, its corner here on the desktop.
+    fn show(&mut self, px: &[u8], w: usize, h: usize, at: (i32, i32)) -> Result<()> {
+        let (wi, hi) = (w as i32, h as i32);
+        if self.dib.as_ref().is_none_or(|d| d.w < wi || d.h < hi) {
+            let old = self.dib.as_ref().map_or((0, 0), |d| (d.w, d.h));
+            self.dib = Some(Dib::new(old.0.max((wi + 127) / 128 * 128), old.1.max((hi + 127) / 128 * 128))?);
+        }
+        let dib = self.dib.as_ref().expect("made above");
+        let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8 };
+        unsafe {
+            for (y, row) in px.chunks_exact(w * 4).enumerate() {
+                std::ptr::copy_nonoverlapping(row.as_ptr(), dib.bits.add(y * dib.w as usize * 4), row.len());
+            }
+            UpdateLayeredWindow(self.hwnd, None, Some(&POINT { x: at.0, y: at.1 }), Some(&SIZE { cx: wi, cy: hi }), Some(dib.dc), Some(&POINT::default()), COLORREF(0), Some(&blend), ULW_ALPHA)?;
+            if !std::mem::replace(&mut self.shown, true) {
+                SetWindowPos(self.hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn hide(&mut self) {
+        if std::mem::take(&mut self.shown) {
+            let _ = unsafe { ShowWindow(self.hwnd, SW_HIDE) };
+        }
+    }
+}
+
+impl Drop for Pane {
+    fn drop(&mut self) {
+        let _ = unsafe { DestroyWindow(self.hwnd) };
+    }
+}
+
+/// Words as a picture on the plate: premultiplied BGRA, width, height. For these words at this scaling.
+struct Words {
+    text: String,
+    scale: f32,
+    px: Vec<u8>,
+    w: usize,
+    h: usize,
+}
+
+/// One neon pointer.
+struct Lane {
+    pane: Pane,
+    neon: Neon,
+    at: (i32, i32),
+    /// Where it was put lately, the newest last.
+    way: VecDeque<(Instant, (f32, f32))>,
+    ripple: Option<Instant>,
+    leaving: Option<Leaving>,
+    busy: Instant,
+    stays: bool,
+    tag: Option<String>,
+    words: Option<Words>,
+    /// Drawn last while it stood still with nothing going on.
+    still: bool,
+    /// It has been told where it is since it last went away.
+    placed: bool,
+}
+
+impl Lane {
+    fn new(neon: Neon) -> Result<Self> {
+        Ok(Self { pane: Pane::new()?, neon, at: (0, 0), way: VecDeque::new(), ripple: None, leaving: None, busy: Instant::now(), stays: false, tag: None, words: None, still: false, placed: false })
+    }
+
+    /// Something of it moves by itself.
+    fn lively(&self, now: Instant) -> bool {
+        self.leaving.is_some() || self.ripple.is_some() || self.way.back().is_some_and(|p| now.saturating_duration_since(p.0) < COMET)
+    }
+
+    /// Where it has just been, from the tip back.
+    fn tail(&self, now: Instant) -> Vec<(f32, f32)> {
+        let tip = (self.at.0 as f32, self.at.1 as f32);
+        let mut out = vec![tip];
+        out.extend(self.way.iter().rev().filter(|p| now.saturating_duration_since(p.0) < COMET).map(|p| p.1).filter(|p| *p != tip));
+        out
+    }
+}
+
+struct Lanes {
+    d2: D2,
+    neon: Neon,
+    base: f32,
+    rest: Duration,
+    all: HashMap<u8, Lane>,
+}
+
+impl Lanes {
+    fn lane(&mut self, i: u8) -> Option<&mut Lane> {
+        if !self.all.contains_key(&i) {
+            let l = Lane::new(self.neon.lane(i as usize)).ok()?;
+            self.all.insert(i, l);
+        }
+        self.all.get_mut(&i)
+    }
+
+    fn serve(mut self, mut pill: Option<Pill>, stop: StopButton, rx: Receiver<Cmd>) {
+        let (mut bar, mut drawn) = (None::<Bar>, Instant::now());
+        let born = drawn;
+        loop {
+            let now = Instant::now();
+            let lively = self.all.values().any(|l| l.placed && (l.lively(now) || !l.still));
+            let moves = bar.as_ref().is_some_and(|b| b.moves);
+            let shown = self.all.values().any(|l| l.pane.shown);
+            let wait = if lively { 10 } else if moves { BAR_STEP.as_millis() as u64 } else if shown { 100 } else { 400 };
+            let mut next = match rx.recv_timeout(Duration::from_millis(wait)) {
+                Ok(c) => Some(c),
+                Err(RecvTimeoutError::Timeout) => None,
+                Err(RecvTimeoutError::Disconnected) => return,
+            };
+            while let Some(c) = next {
+                let now = Instant::now();
+                match c {
+                    Cmd::At(i, x, y) => {
+                        if let Some(l) = self.lane(i) {
+                            if l.leaving.take().is_some() {
+                                l.way.clear();
+                            }
+                            (l.at, l.busy, l.still, l.placed) = ((x, y), now, false, true);
+                            l.way.push_back((now, (x as f32, y as f32)));
+                            while l.way.front().is_some_and(|p| now.saturating_duration_since(p.0) > COMET) {
+                                l.way.pop_front();
+                            }
+                        }
+                    }
+                    Cmd::Press(i) => {
+                        if let Some(l) = self.lane(i) {
+                            (l.busy, l.ripple, l.still) = (now, Some(now), false);
+                        }
+                    }
+                    Cmd::Stay(i) => {
+                        if let Some(l) = self.lane(i) {
+                            l.stays = true;
+                        }
+                    }
+                    Cmd::Leave(i) => {
+                        if let Some(l) = self.all.get_mut(&i) {
+                            l.stays = false;
+                            if l.pane.shown && l.leaving.is_none() {
+                                l.leaving = Some(Leaving::new(l.at));
+                            }
+                        }
+                    }
+                    Cmd::Tag(i, words) => {
+                        if let Some(l) = self.lane(i) {
+                            (l.tag, l.still) = (words.filter(|w| !w.trim().is_empty()), false);
+                        }
+                    }
+                    Cmd::Bar(b) => {
+                        if let Some(p) = &mut pill {
+                            stop.set(p.put(b.as_ref(), born.elapsed()));
+                        }
+                        (bar, drawn) = (b, Instant::now());
+                    }
+                }
+                next = rx.try_recv().ok();
+            }
+            if let (Some(b), Some(p)) = (bar.as_ref().filter(|b| b.moves && drawn.elapsed() >= BAR_STEP), &mut pill) {
+                stop.set(p.put(Some(b), born.elapsed()));
+                drawn = Instant::now();
+            }
+            let mut m = MSG::default();
+            while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() {
+                unsafe { DispatchMessageW(&m) };
+            }
+            let now = Instant::now();
+            let (base, rest) = (self.base, self.rest);
+            let ids: Vec<u8> = self.all.keys().copied().collect();
+            for i in ids {
+                let Some(mut l) = self.all.remove(&i) else { continue };
+                if l.pane.shown && l.leaving.is_none() && !l.stays && now.saturating_duration_since(l.busy) > rest {
+                    l.leaving = Some(Leaving::new(l.at));
+                }
+                let fresh = l.way.back().is_some_and(|p| p.0 >= now - Duration::from_millis(wait + 20));
+                if l.placed && (fresh || l.lively(now) || !l.still) {
+                    let _ = self.draw(&mut l, base, now);
+                }
+                self.all.insert(i, l);
+            }
+        }
+    }
+
+    /// Show one pointer as it is now.
+    fn draw(&mut self, l: &mut Lane, base: f32, now: Instant) -> Result<()> {
+        let mut fade = 1.0;
+        if let Some(leaving) = &l.leaving {
+            let (t, at) = leaving.now();
+            l.at = at;
+            // it goes out as it arrives
+            fade = ((1.0 - t) * 4.0).min(1.0);
+            if t >= 1.0 {
+                l.pane.hide();
+                (l.leaving, l.ripple, l.still, l.placed) = (None, None, true, false);
+                l.way.clear();
+                return Ok(());
+            }
+        }
+        let wave = l.ripple.map(|t| now.saturating_duration_since(t).as_secs_f32() / WAVE.as_secs_f32()).filter(|w| *w < 1.0);
+        if wave.is_none() {
+            l.ripple = None;
+        }
+        let scale = scaling(l.at);
+        let high = base * scale;
+        let hot = (l.at.0 as f32, l.at.1 as f32);
+        // a click presses it down a little
+        let press = wave.map_or(1.0, |w| if w < 0.18 { 0.88 } else { 1.0 });
+        let body = glow::arrow(high * press, hot);
+        let tail = if l.leaving.is_some() { vec![] } else { l.tail(now) };
+        let shot = glow::Shot { body: &body, hot, high, tail: &tail, wave, fade };
+        let mut e = glow::extent(&shot, &l.neon);
+        // the words beside it
+        let plate = match &l.tag {
+            Some(text) => {
+                if l.words.as_ref().is_none_or(|w| w.text != *text || w.scale != scale) {
+                    l.words = self.words(text, scale).ok();
+                }
+                l.words.as_ref().map(|w| {
+                    let size = (w.w as f32 + TAG_HIGH * scale * 1.15, TAG_HIGH * scale);
+                    let d = display(l.at);
+                    let r = glow::beside(hot, high, size, [d[0] as f32, d[1] as f32, d[2] as f32, d[3] as f32]);
+                    let grow = 8.0 * scale;
+                    e = [e[0].min(r[0] - grow), e[1].min(r[1] - grow), e[2].max(r[2] + grow), e[3].max(r[3] + grow)];
+                    r
+                })
+            }
+            None => None,
+        };
+        let c = (e[0].floor(), e[1].floor());
+        let (w, h) = ((e[2] - c.0).ceil() as usize, (e[3] - c.1).ceil() as usize);
+        let here = |q: (f32, f32)| (q.0 - c.0, q.1 - c.1);
+        let mut sheet = glow::Sheet::new(w, h);
+        if let (Some(r), Some(words)) = (plate, &l.words) {
+            let r = [r[0] - c.0, r[1] - c.1, r[2] - c.0, r[3] - c.1];
+            let room = glow::label(&mut sheet, r, l.neon.color, fade, scale);
+            let y = ((room[1] + room[3]) / 2.0 - words.h as f32 / 2.0).round() as i32;
+            if fade >= 1.0 {
+                sheet.stamp(&words.px, words.w, words.h, (room[0].round() as i32, y));
+            }
+        }
+        let (body, tail): (Vec<_>, Vec<_>) = (body.iter().copied().map(here).collect(), tail.iter().copied().map(here).collect());
+        glow::paint(&mut sheet, &glow::Shot { body: &body, hot: here(hot), tail: &tail, ..shot }, &l.neon);
+        l.pane.show(&sheet.bgra(), w, h, (c.0 as i32, c.1 as i32))?;
+        l.still = wave.is_none() && l.leaving.is_none() && tail.len() <= 1;
+        Ok(())
+    }
+
+    /// The words of a label as a picture on its plate.
+    fn words(&mut self, text: &str, scale: f32) -> Result<Words> {
+        use crate::annotate::Measure;
+        let font = TAG_FONT * scale;
+        let (tw, th) = self.d2.text(text, font, 480.0 * scale);
+        let area = [0.0, 0.0, tw.ceil().max(1.0), th.ceil().max(1.0)];
+        let plate = Rgb(glow::PLATE[0], glow::PLATE[1], glow::PLATE[2]);
+        let color = Rgb(glow::LETTERS[0], glow::LETTERS[1], glow::LETTERS[2]);
+        let l = self.d2.layer(&[Draw::Text { area, text: text.into(), font, pad: (0.0, 0.0), center: false, color, plate: Some(plate), alpha: 1.0 }], area)?;
+        Ok(Words { text: text.into(), scale, px: l.px, w: l.w as usize, h: l.h as usize })
+    }
+}
+
 
 #[cfg(test)]
 mod tests {

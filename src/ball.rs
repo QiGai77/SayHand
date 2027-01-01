@@ -7,6 +7,7 @@
 use crate::annotate::{COMES, Draw, Measure, Rgb};
 use crate::annotate_window::{D2, Dib};
 use crate::ease::curve;
+use crate::glow::{self, Neon};
 use crate::key::Safe;
 use crate::overlay::{Bar, Pointer, Press, StopButton, free_part, scaling};
 use crate::trouble::Trouble;
@@ -99,6 +100,8 @@ const OPENS: f32 = 0.13;
 const SOFTLY: [f32; 4] = [0.3, 0.0, 0.2, 1.0];
 /// The dot gets long: it reaches back to where it was so long ago, but never further than so many times its height.
 const REACHES: Duration = Duration::from_millis(36);
+/// The neon pointer keeps its shape and draws a comet tail instead, which reaches further back.
+const COMET: Duration = Duration::from_millis(110);
 const LONGEST: f32 = 31.0;
 /// The hand moves it every few milliseconds, the screen shows more pictures than that. So long behind the hand it is always between two of its steps.
 const LATE: Duration = Duration::from_millis(8);
@@ -945,6 +948,8 @@ struct Flight {
     dot: Glide,
     /// Nothing but the pointer itself was drawn last, here.
     plain: Option<(f32, f32)>,
+    /// How it looks out of the ball; None: dark, with a light edge, as it always was.
+    neon: Option<Neon>,
 }
 
 impl Flight {
@@ -953,7 +958,7 @@ impl Flight {
         // the window with our marks goes right under the one of this class
         let glass = Glass::new(w!("sayhand pointer"))?;
         let gloss = Picture::read(include_bytes!("../assets/pen.png"), (2.0 * (FRAME + 2.0 * ROOM)) as usize)?;
-        Ok(Self { glass, at: None, way: VecDeque::new(), off: (now, (0.0, 0.0), 0.0, CATCH_UP), lent: None, leaving: None, tapped: None, busy: now, stays: false, rest, high, k: 1.0, gloss, dot: Glide::new(0.0, OPENS, SOFTLY), plain: None })
+        Ok(Self { glass, at: None, way: VecDeque::new(), off: (now, (0.0, 0.0), 0.0, CATCH_UP), lent: None, leaving: None, tapped: None, busy: now, stays: false, rest, high, k: 1.0, gloss, dot: Glide::new(0.0, OPENS, SOFTLY), plain: None, neon: Some(Neon::default()) })
     }
 
     /// So high (units) from now on, on a screen with this scaling.
@@ -961,6 +966,11 @@ impl Flight {
         if (high, k) != (self.high, self.k) {
             (self.high, self.k, self.plain) = (high, k, None);
         }
+    }
+
+    /// How far back its tail reaches.
+    fn reaches(&self) -> Duration {
+        if self.neon.is_some_and(|n| n.trail) { COMET } else { REACHES }
     }
 
     /// It is not in the ball.
@@ -989,7 +999,7 @@ impl Flight {
             self.way.push_back((now - LATE, last));
         }
         self.way.push_back((now, to));
-        while self.way.len() > 2 && now.saturating_duration_since(self.way[1].0) > LATE + REACHES {
+        while self.way.len() > 2 && now.saturating_duration_since(self.way[1].0) > LATE + self.reaches() {
             self.way.pop_front();
         }
     }
@@ -1056,7 +1066,7 @@ impl Flight {
         const STEPS: u32 = 18;
         let (mut out, mut long, most): (Vec<(f32, f32)>, f32, f32) = (vec![], 0.0, LONGEST * self.high * self.k);
         for i in 0..=STEPS {
-            let Some((mut p, _)) = self.seen(home, now - REACHES * i / STEPS) else { break };
+            let Some((mut p, _)) = self.seen(home, now - self.reaches() * i / STEPS) else { break };
             if let Some(&last) = out.last() {
                 let (dx, dy) = (p.0 - last.0, p.1 - last.1);
                 let (step, room) = (dx.hypot(dy), most - long);
@@ -1076,7 +1086,7 @@ impl Flight {
     fn moves(&self, now: Instant) -> bool {
         let lately = |t: Instant, d: Duration| now.saturating_duration_since(t) < d;
         let moves = || self.leaving.is_some() || self.tapped.is_some() || self.dot.to > 0.0 || self.dot.moves(now) || lately(self.off.0, Duration::from_secs_f32(self.off.3));
-        self.at.is_some() && if self.writes(now) { self.glass.shown } else { moves() || self.way.back().is_some_and(|p| lately(p.0, LATE + REACHES)) }
+        self.at.is_some() && if self.writes(now) { self.glass.shown } else { moves() || self.way.back().is_some_and(|p| lately(p.0, LATE + self.reaches())) }
     }
 
     fn leave(&mut self, home: (f32, f32), now: Instant) {
@@ -1110,10 +1120,11 @@ impl Flight {
         }
         // the quicker it moves the more of a dot it is
         let (tail, long) = self.tail(home, now);
-        let much = ((long / self.k - 24.0) / 66.0).clamp(0.0, 1.0);
+        // the neon one keeps its shape, and its tail says how fast it goes
+        let much = if self.neon.is_some() { 0.0 } else { ((long / self.k - 24.0) / 66.0).clamp(0.0, 1.0) };
         if much > self.dot.to {
             self.dot.turn(much, GATHERS, now);
-        } else if long / self.k < 8.0 && self.dot.to > 0.0 && self.lent.is_none() {
+        } else if (long / self.k < 8.0 || self.neon.is_some()) && self.dot.to > 0.0 && self.lent.is_none() {
             self.dot.turn(0.0, OPENS, now);
         }
         let round = self.dot.at(now);
@@ -1150,6 +1161,33 @@ impl Flight {
             let hot = from(at);
             p.fill([hot.0 - r, hot.1 - r, hot.0 + r, hot.1 + r], INK, 0.45 * (1.0 - t), |x, y| (x - hot.0).hypot(y - hot.1) - r);
         }
+        if let Some(n) = self.neon {
+            // the neon one: bright, with light around it and a comet behind it. On its way home it turns into the dark one in the ball.
+            let shot = glow::Shot { body: &corners, hot: at, high: h, tail: if long > 2.0 { &tail } else { &[] }, wave: tap, fade: 1.0 - t };
+            let e = glow::extent(&shot, &n);
+            let e = [e[0].min(corner.0), e[1].min(corner.1), e[2].max(corner.0 + p.w as f32), e[3].max(corner.1 + p.h as f32)];
+            let c = (e[0].floor(), e[1].floor());
+            let (w, hh) = ((e[2] - c.0).ceil() as usize, (e[3] - c.1).ceil() as usize);
+            let here = |q: (f32, f32)| (q.0 - c.0, q.1 - c.1);
+            let mut sheet = glow::Sheet::new(w, hh);
+            if t > 0.0 {
+                let mut f = Field::new(p.w, p.h);
+                f.shape(&corners.iter().copied().map(from).collect::<Vec<_>>(), around);
+                p.lay(&f, 0.0, INK, t);
+                sheet.stamp(&p.px, p.w, p.h, ((corner.0 - c.0) as i32, (corner.1 - c.1) as i32));
+            }
+            let (body, trail): (Vec<_>, Vec<_>) = (corners.iter().copied().map(here).collect(), shot.tail.iter().copied().map(here).collect());
+            glow::paint(&mut sheet, &glow::Shot { body: &body, hot: here(at), tail: &trail, ..shot }, &n);
+            let mut q = Picture { w, h: hh, px: sheet.bgra() };
+            if t > 0.0 {
+                let (whole, tip) = (FRAME + 2.0 * ROOM, ROOM + TIP * FRAME);
+                let (side, hot) = (whole / IN_BALL * h, here(at));
+                q.stamp(&self.gloss, (hot.0 - tip / whole * side, hot.1 - tip / whole * side), side, t * t, None);
+            }
+            let _ = self.glass.show(&q, (c.0 as i32, c.1 as i32), 1.0);
+            self.plain = (tap.is_none() && t == 0.0 && round == 0.0 && long <= 2.0).then_some(at);
+            return false;
+        }
         let mut f = Field::new(p.w, p.h);
         f.shape(&corners.into_iter().map(from).collect::<Vec<_>>(), around);
         f.stripe(&stripe.into_iter().map(|(p, r)| (from(p), r)).collect::<Vec<_>>(), around);
@@ -1180,6 +1218,8 @@ enum Cmd {
     Engine(Engine),
     /// Size of the pointer, and after how long it goes home.
     Pointer(u32, Duration),
+    /// How it looks; None: the dark one.
+    Look(Option<Neon>),
     Hint(String),
     Pressed(Press),
     /// What the user types needs so much room, the first letter is there, and what they have typed.
@@ -1245,6 +1285,11 @@ impl Ball {
 
     pub fn pointer(&self, size: u32, rest: Duration) {
         let _ = self.0.send(Cmd::Pointer(size, rest));
+    }
+
+    /// How the pointer looks out of the ball; None: dark, with a light edge.
+    pub fn look(&self, neon: Option<Neon>) {
+        let _ = self.0.send(Cmd::Look(neon));
     }
 
     /// How to begin, for a moment.
@@ -1525,6 +1570,7 @@ impl Stage {
                 self.flight.rest = rest;
                 self.flight.sized(size as f32, self.flight.k);
             }
+            Cmd::Look(neon) => (self.flight.neon, self.flight.plain) = (neon, None),
             Cmd::Hint(text) => self.state.hint = Some((text, now)),
             Cmd::Pressed(Press::Grab) => self.grab(false),
             Cmd::Pressed(Press::Drop) => self.let_go(),
@@ -2931,6 +2977,8 @@ mod tests {
             let d = CreateDesktopW(w!("sayhand-ball-test"), None, None, DESKTOP_CONTROL_FLAGS(0), GENERIC_ALL.0, None).unwrap();
             SetThreadDesktop(d).unwrap();
             let mut f = Flight::new(18.0, Duration::from_secs(4)).unwrap();
+            // the classic look: the neon one has a test of its own
+            f.neon = None;
             let (home, now) = ((960.0, 30.0), Instant::now());
             assert!(!f.out());
             // it may stay for long, so nobody's clicks end on it, and the model does not see it
@@ -2997,6 +3045,41 @@ mod tests {
             f.lend(100, 100, home);
             f.go(140, 100, home);
             assert_eq!(f.seen(home, Instant::now()).unwrap().0, (140.0, 100.0));
+        })
+        .join()
+        .unwrap();
+    }
+
+    #[test]
+    fn the_neon_pointer_keeps_its_shape_and_draws_a_comet() {
+        std::thread::spawn(|| unsafe {
+            use windows::Win32::System::StationsAndDesktops::*;
+            let d = CreateDesktopW(w!("sayhand-neon-test"), None, None, DESKTOP_CONTROL_FLAGS(0), GENERIC_ALL.0, None).unwrap();
+            SetThreadDesktop(d).unwrap();
+            let mut f = Flight::new(18.0, Duration::from_secs(4)).unwrap();
+            assert!(f.neon.is_some(), "neon is the usual look");
+            let home = (960.0, 30.0);
+            f.go(500, 600, home);
+            let now = Instant::now() + Duration::from_secs(1);
+            f.off.0 = now - Duration::from_secs(1);
+            f.way = (0..=40u64).map(|i| (now - Duration::from_millis(7 * (40 - i)), (500.0 + 10.0 * i as f32, 600.0))).collect();
+            let size = |f: &Flight| {
+                let mut r = RECT::default();
+                GetWindowRect(f.glass.hwnd, &mut r).unwrap();
+                (r.right - r.left, r.bottom - r.top)
+            };
+            for ms in (0..30).step_by(4) {
+                f.draw(1.0, home, now - Duration::from_millis(30 - ms));
+            }
+            let quick = size(&f);
+            assert!(f.dot.at(now) == 0.0 && f.moves(now), "it stays an arrow however fast it goes");
+            assert!(quick.0 > 150 && quick.1 > 40, "a long comet behind it, and light around it: {quick:?}");
+            for ms in (0..500).step_by(4) {
+                f.draw(1.0, home, now + Duration::from_millis(ms));
+            }
+            let rests = size(&f);
+            assert!(f.plain == Some((900.0, 600.0)) && !f.moves(now + Duration::from_millis(500)), "at rest nothing more is drawn");
+            assert!((36..=80).contains(&rests.0) && (36..=80).contains(&rests.1), "only the arrow and its light: {rests:?}");
         })
         .join()
         .unwrap();

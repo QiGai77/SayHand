@@ -138,7 +138,7 @@ pub fn on_screen() -> Result<()> {
     let bounds = [d.x as f32, d.y as f32, (d.x + d.w as i32) as f32, (d.y + d.h as i32) as f32];
     let place = Place { bounds, scale: d.scale as f32 / 100.0 };
     let st = Stage { origin: (d.x as f32, d.y as f32 + (d.h as f32 - STAGE.1 * k) / 2.0), k, place };
-    let ink = Ink::start(|| Ok(Box::new(Canvas::new()?) as Box<dyn annotate::Painter>), |_| (), Tip::new(Overlay::start(Default::default(), 20, Duration::from_secs(4))?, Duration::from_secs(4)))?;
+    let ink = Ink::start(|| Ok(Box::new(Canvas::new()?) as Box<dyn annotate::Painter>), |_| (), Tip::new(Overlay::start(Default::default(), 20, Duration::from_secs(4), Some(Default::default()))?, Duration::from_secs(4)))?;
     let keys = crate::config::Hotkeys::default();
     let core = input_hook::Core::new(Combo::parse(&keys.toggle)?, Combo::parse(&keys.confirm)?, Default::default(), ink.watch.clone(), Default::default());
     let (tx, rx) = std::sync::mpsc::channel();
