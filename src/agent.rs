@@ -770,6 +770,7 @@ impl Task {
 #[derive(Clone)]
 struct Known {
     task: u64,
+    profile: Option<crate::operation_profiles::Selection>,
     heard: usize,
     steps: usize,
     frame: Arc<Frame>,
@@ -891,6 +892,9 @@ struct Acting {
     idle: Option<Instant>,
     /// The window in front when the newest step began.
     front: u64,
+    /// In an engineering editor, queued keys may not cross into a new window
+    /// until the model has received a fresh screenshot.
+    engineering_focus: Option<u64>,
     /// Where this answer has pressed so far.
     pressed: Vec<(i32, i32)>,
     /// It is carried out even where its targets have changed since.
@@ -2105,7 +2109,18 @@ impl Agent {
         // what comes of the step being done is still news to it
         let under_way = self.acting.as_ref().and_then(|a| a.running).and_then(|id| self.task.steps.iter().position(|s| s.id == id));
         let since = self.head.as_ref().filter(|h| h.known.task == self.task.id).map_or(0, |h| h.known.heard);
-        let known = Known { task: self.task.id, heard: self.task.heard.len(), steps: under_way.unwrap_or(self.task.steps.len()), frame: frame.clone(), sharp: !small || self.cfg.provider.small_height == FULL, page: self.pages.newest(), back: seen, open: self.task.open, whole: self.task.whole, awaits, rested, clearing: told || clearing, base: self.head.as_ref().map(|h| h.base), preferences: self.preferences(), asked: self.looked };
+        // The desktop classifier is local, bounded and never reads the real
+        // foreground during simulations/tests or when another display is viewed.
+        let profile = if looks {
+            self.head.as_ref().and_then(|h| h.known.profile)
+        } else {
+            let specialist = if self.cfg.model.operation_profiles && self.opts.sim.is_none()
+                && !cfg!(test) && self.keys_elsewhere().is_none() {
+                crate::input::real_operation_profile(front)
+            } else { None };
+            crate::operation_profiles::select(self.cfg.model.operation_profiles, specialist, &self.task.heard)
+        };
+        let known = Known { task: self.task.id, profile, heard: self.task.heard.len(), steps: under_way.unwrap_or(self.task.steps.len()), frame: frame.clone(), sharp: !small || self.cfg.provider.small_height == FULL, page: self.pages.newest(), back: seen, open: self.task.open, whole: self.task.whole, awaits, rested, clearing: told || clearing, base: self.head.as_ref().map(|h| h.base), preferences: self.preferences(), asked: self.looked };
         self.log.ev("ask", json!({"id": id, "why": why.name(), "heard": self.task.heard.chars().count(), "new": self.task.since(since).chars().count(), "after_last_word": self.task.last_heard.elapsed().as_millis() as u64, "images": images, "height": size.1, "stays_large": !small && (1..=self.cfg.model.stay_large).contains(&self.sharp), "parts": views.iter().map(|v| v.area).collect::<Vec<_>>(), "film": film.as_ref().map(|f| json!({"looks": f.looks(), "form": format!("{:?}", f.form), "ms": took})), "screen": frame.display + 1,
             "line": conn, "from": self.head.as_ref().map(|h| h.flight), "tokens": self.head.as_ref().map(|h| h.tokens)}));
         let layout = displays::layout(&self.view.displays(), frame.display, self.keys_elsewhere());
@@ -2119,6 +2134,18 @@ impl Agent {
         };
         if !looks && self.head.as_ref().is_none_or(|h| h.known.task != self.task.id) {
             text += &self.workflow_hint();
+        }
+        if !looks {
+            let previous = self.head.as_ref().and_then(|h| h.known.profile);
+            let fresh = self.head.as_ref().is_none_or(|h| h.known.task != self.task.id);
+            let guide = crate::operation_profiles::delta(profile, previous, fresh);
+            if !guide.is_empty() {
+                self.log.ev("operation_profile", json!({
+                    "profile": profile.map(|p| p.label()), "source": profile.map(|p| p.source()),
+                    "bytes": guide.len(),
+                }));
+                text += &guide;
+            }
         }
         text += &self.marks_text(&frame, size);
         let cross = self.doubtful(&frame).filter(|_| !looks);

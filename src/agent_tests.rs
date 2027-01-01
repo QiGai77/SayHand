@@ -44,6 +44,8 @@ fn rig(name: &str) -> Rig {
     cfg.live.ask_every_ms = 1000;
     // these were written when several questions could be on their way; the tests about one at a time say so themselves
     cfg.model.max_parallel = 3;
+    // Existing protocol fixtures are independent of optional app playbooks.
+    cfg.model.operation_profiles = false;
     let log = Log::open(&dir, true).unwrap();
     let ledger = Ledger::open(&dir.join("costs.jsonl"), Budget { daily_usd: 1.0, total_usd: 0.0 }, Default::default()).unwrap();
     let key = Key::fake("test");
@@ -4002,5 +4004,59 @@ async fn talk_that_is_not_answered_leaves_the_work_going() {
         let id = r.flight();
         r.a.on_model(id, (1920, 1080), ModelEv::End { ms: 1, usage: json!({}), usd: 0.0, tier: "fast".into(), calls: vec![], tokens: 0, place: None });
         assert_eq!((r.asked(), r.a.task.resting), if rested { (None, true) } else { (Some("next step"), false) }, "{}", r.written());
+    }
+}
+
+/// Exercise the real agent request construction and a stateful model wire.
+/// The stand-in never sends desktop input, and the actual PC is not queried.
+#[tokio::test]
+async fn operation_profiles_reach_the_model_once_per_stateful_context() {
+    let mut r = rig("operation-profiles-wire");
+    r.a.cfg.model.operation_profiles = true;
+    r.a.cfg.model.max_parallel = 1;
+    r.a.cfg.live.pause_ms = 60_000;
+    let mut q = r.on_a_line(rules(vec![("Blender", vec![("click", json!({"x":10,"y":20}))])])).await;
+    r.hear("用 Blender 建个底座");
+    r.until("one verified synthetic step", |r| r.a.task.steps.len() == 1 && r.asked().is_some()).await;
+    let first = tokio::time::timeout(Duration::from_secs(5), q.recv()).await.unwrap().unwrap();
+    let s = texts(&first);
+    assert!(s.contains("[Built-in UI playbook: Blender]") && s.contains("NOT verified as foreground"), "{s}");
+    assert!(s.contains("Object Mode") && !s.contains("Edge.Cuts"), "{s}");
+    let next = tokio::time::timeout(Duration::from_secs(5), q.recv()).await.unwrap().unwrap();
+    assert!(next["previous_response_id"].is_string(), "{next}");
+    assert!(!texts(&next).contains("[Built-in UI playbook:"), "{}", texts(&next));
+}
+
+#[test]
+fn operation_profiles_settings_default_and_opt_out() {
+    assert!(Config::default().model.operation_profiles);
+    assert!(!Config::parse("[model]\noperation_profiles = false\n", None).unwrap().model.operation_profiles);
+}
+
+/// Pin queued engineering keystrokes to the observed initial window, even when
+/// the step executor sees a different foreground after a native dialog opens.
+#[test]
+fn operation_profiles_engineering_batch_keeps_initial_window() {
+    use crate::operation_profiles::{Profile, Selection};
+    for (name, selection, expected) in [
+        ("focused", Selection::Foreground(Profile::Blender), 41),
+        ("provisional", Selection::Requested(Profile::Blender), ANY_WINDOW),
+        ("general", Selection::General, ANY_WINDOW),
+    ] {
+        let mut r = rig(&format!("profile-focus-{name}"));
+        r.hear("enter an exact dimension");
+        let id = r.flight();
+        let f = r.a.flights.get_mut(&id).unwrap();
+        f.known.profile = Some(selection);
+        f.basis.foreground = 41;
+        f.basis.under = 41;
+        r.answers(id, vec![Action::Hotkey { keys: "g".into() }, Action::Type { text: "12".into() }]);
+        assert!(r.jobs.try_iter().any(|j| matches!(j, Job::Do { action: Action::Hotkey { .. }, .. })));
+        r.hands_done(true);
+        let next = r.jobs.try_iter().find_map(|j| match j {
+            Job::Do { action: Action::Type { .. }, basis, .. } => Some(basis.foreground),
+            _ => None,
+        }).expect("second key step");
+        assert_eq!(next, expected);
     }
 }

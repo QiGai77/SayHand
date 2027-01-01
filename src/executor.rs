@@ -1208,6 +1208,9 @@ impl Executor {
             self.check(b, None, false)?;
             if matches!(a, Action::Type { .. }) || matches!(a, Action::Hotkey { keys } if !for_windows(keys)) {
                 self.wait_for_keyboard(gen_)?;
+                // Focus might have changed while waiting for the keyboard.
+                // A pinned basis must still match immediately before input.
+                self.check(b, None, false)?;
             }
         }
         started.get_or_insert_with(Instant::now);

@@ -126,6 +126,7 @@ section!(Mouse { size: u32 = 18, rest_s: f64 = 0.5, speed: Speed = Speed::Fast, 
 section!(Keyboard { letter_ms: u64 = 15 });
 section!(Model {
     provider: String = OPENAI.into(), session: bool = true, look_back_s: u64 = 0, look_back_per_s: u32 = 10, look_back_screens: usize = 8, stay_large: u32 = 2, max_parallel: usize = 1, hedge_ms: u64 = 2500,
+    operation_profiles: bool = true,
     /// Not there: as fast or as calm as the provider is, see `Config::afresh`.
     afresh: Option<bool> = None,
 });

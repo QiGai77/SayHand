@@ -74,6 +74,24 @@ fn program_of(w: HWND) -> String {
     }
 }
 
+/// Identify only a known specialist foreground executable. Full path and title
+/// never leave the local classifier; a focus race yields no specialist.
+pub fn real_operation_profile(expected: u64) -> Option<crate::operation_profiles::Profile> {
+    use crate::operation_profiles::{Profile, from_process, refine_window};
+    let w = unsafe { GetForegroundWindow() };
+    if expected == 0 || w.0 as u64 != expected { return None; }
+    let mut profile = from_process(&program_of(w))?;
+    if profile == Profile::KiCad {
+        let mut title = [0u16; 256];
+        let n = unsafe { windows::Win32::UI::WindowsAndMessaging::GetWindowTextW(w, &mut title) };
+        // Use the suffix only when the title was not truncated.
+        if n > 0 && (n as usize) < title.len() - 1 {
+            profile = refine_window(profile, &String::from_utf16_lossy(&title[..n as usize]));
+        }
+    }
+    (unsafe { GetForegroundWindow() } == w).then_some(profile)
+}
+
 /// Start and its search belong to these programs in Windows 10 and 11.
 pub fn real_start_menu_open() -> bool {
     let path = program_of(unsafe { GetForegroundWindow() });

@@ -10,6 +10,7 @@ check_updates = true               # ask GitHub once a day for the number of the
 keep_days = 7                      # delete what you did with it after this many days; it is looked up when you ask about it. 0: record nothing. Your custom instructions stay
 
 [model]
+operation_profiles = true          # built-in Windows/Blender/KiCad UI playbooks; no extra model calls
 provider = "openai"                # openai | deepseek | the name of a custom [provider.<name>]
 session = true                     # keep one conversation going; false: every request is self-contained
 look_back_s = 0                    # how many seconds back the model may see what was on the screen, 10-60, for example 20. Kept in memory only. 0: nothing is kept, and the model does not know of it

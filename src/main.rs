@@ -71,6 +71,7 @@ mod wincrypt;
 mod wire;
 mod write_along;
 mod workflow;
+mod operation_profiles;
 mod encode_cache;
 
 use agent::{Agent, Ev, Hearing, Opts, Parts};
