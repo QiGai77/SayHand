@@ -20,5 +20,5 @@ The same current-screen checks and configured confirmations still apply. A recog
   - Windows: create a disposable folder, rename files, navigate and verify final names without affecting existing files.
   - Blender: a fresh, ordinary bracket with exact outer dimensions and a through-hole; verify native dimensions, connected geometry and non-manifold check before saving.
   - KiCad: a fresh low-voltage LED board with connector, resistor and LED; verify actual pin/net mapping, board outline, ERC, DRC, unconnected count and native project save.
-  
+
 These are planned acceptance tasks, not benchmarks already performed.

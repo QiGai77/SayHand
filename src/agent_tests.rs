@@ -4035,8 +4035,8 @@ fn operation_profiles_settings_default_and_opt_out() {
 
 /// Pin queued engineering keystrokes to the observed initial window, even when
 /// the step executor sees a different foreground after a native dialog opens.
-#[test]
-fn operation_profiles_engineering_batch_keeps_initial_window() {
+#[tokio::test]
+async fn operation_profiles_engineering_batch_keeps_initial_window() {
     use crate::operation_profiles::{Profile, Selection};
     for (name, selection, expected) in [
         ("focused", Selection::Foreground(Profile::Blender), 41),
