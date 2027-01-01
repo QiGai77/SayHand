@@ -209,7 +209,7 @@ button.row:active kbd,.keys.new kbd{transform:translateY(1.5px);box-shadow:inset
 .dots i{width:6px;height:6px;border-radius:3px;background:#d3d5da;transition:width .35s var(--out),background .35s}
 .dots i.on{width:18px;background:var(--ink)}
 /* the window with the advanced settings: what belongs to the model at work on the left, what counts for all of them on the right */
-main.advanced{display:grid;grid-template-columns:336px 1fr;column-gap:52px;align-content:start;padding:8px 40px 24px}
+main.advanced{display:grid;grid-template-columns:336px minmax(0,1fr);column-gap:52px;align-content:start;padding:8px 40px 24px}
 main.advanced>header{display:none}
 .head{position:relative;display:flex;align-items:center;gap:4px;height:32px;font-size:13px;color:var(--sub)}
 .head .side{margin-left:auto;font-variant-numeric:tabular-nums}
@@ -233,8 +233,24 @@ main.advanced>header{display:none}
 /* where it was when it was delivered */
 .slide i{position:absolute;top:25px;left:calc(8px + (100% - 20px)*var(--usual));width:4px;height:4px;border-radius:50%;background:#a0a4af}
 .num{width:58px;flex:none;text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
-.pointer{flex:none;margin:-10px 0}
-.pointer svg{display:block;height:100%}
+.mouse-tabs{display:flex;gap:18px;height:38px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.mouse-tabs button{position:relative;font-size:14px;color:var(--sub)}
+.mouse-tabs button[aria-pressed=true]{font-weight:600;color:var(--ink)}
+.mouse-tabs button[aria-pressed=true]::after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:2px;background:currentColor}
+.mouse-panel .row{min-height:40px;padding:2px 0}
+.mouse-panel .idle{opacity:.52}
+.mouse-panel .idle .thumb{box-shadow:none}
+.mouse-demo{position:relative;display:block;width:100%;height:94px;margin:4px 0 6px;overflow:hidden;border-radius:14px;background:radial-gradient(ellipse at 75% 80%,#272e43,transparent 70%),#10131d;color:#c3c9da;cursor:crosshair}
+.mouse-demo::before{content:"";position:absolute;inset:0;background:radial-gradient(#ffffff22 .85px,transparent 1px) 0 0/14px 14px}
+.mouse-demo canvas{position:absolute;inset:0;width:100%;height:100%}
+.mouse-demo span{position:absolute;top:12px;left:16px;font-size:12px;letter-spacing:.03em}
+.mouse-demo small{position:absolute;bottom:10px;right:14px;font-size:11px}
+.chips{display:flex;align-items:center;gap:5px}
+.chips button{display:grid;place-items:center;width:28px;height:28px;border-radius:50%}
+.chips button::before{content:"";width:19px;height:19px;border-radius:50%;background:var(--chip);box-shadow:inset 0 0 0 1px #15172518}
+.chips button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}
+.chips input{width:82px;margin-left:5px;border:1px solid var(--line);border-radius:7px;font:13px Consolas,monospace;text-align:center;height:28px;user-select:text}
+.chips input:invalid{border-color:var(--bad)}
 .pill{min-width:60px;height:34px;padding:0 14px;flex:none;border-radius:10px;background:var(--track);font-size:14px;text-align:center;transition:background .15s,transform .12s}
 .pill:hover{background:var(--down)}
 .pill:active{transform:scale(.95)}
@@ -308,6 +324,7 @@ const WORDS = {
     look_back_memory: "预计内存", "about-look_back": "预计内存为画面持续变化时的占用，画面静止时更少。",
     letter_ms: "打字间隔", "about-letter_ms": "每个字符之间的间隔。漏字或乱序时可调大。",
     size: "指针大小",
+    mouseTab: "鼠标", generalTab: "常规", trail_px: "拖尾长度", pinpoint: "点击定位", "about-pinpoint": "在实际点击位置短暂显示四个刻度。", previewMouse: "指针预览", replayMouse: "点击试用", hexMouse: "自定义颜色",
     look: "指针外观", "about-look": "霓虹：亮色带光晕，移动时有流光拖尾，点击时有光环。经典：深色带浅色描边。", neon: "霓虹", classic: "经典",
     color: "指针颜色", "about-color": "多个指针同时工作时，其余指针依次用剩下的颜色。", lime: "绿", cyan: "青", violet: "紫", pink: "粉", amber: "橙",
     glow: "光晕强度", trail: "流光拖尾", "about-trail": "霓虹指针移动时，身后拖出一道渐隐的光。", pct: "%",
@@ -339,6 +356,7 @@ const WORDS = {
     look_back_memory: "Memory:", "about-look_back": "The memory is an estimate for while the screen keeps changing. It is less when the screen is still.",
     letter_ms: "Typing interval", "about-letter_ms": "The time between two characters. Raise it if characters get lost or mixed up.",
     size: "Pointer size",
+    mouseTab: "Pointer", generalTab: "General", trail_px: "Trail length", pinpoint: "Click marker", "about-pinpoint": "Four short marks show the exact click position.", previewMouse: "Pointer preview", replayMouse: "Click to try", hexMouse: "Custom color",
     look: "Pointer look", "about-look": "Neon: bright, with light around it, a comet tail while it moves and a ring where it clicks. Classic: dark with a light edge.", neon: "Neon", classic: "Classic",
     color: "Pointer color", "about-color": "When several pointers work at the same time, the others take the remaining colors in turn.", lime: "Lime", cyan: "Cyan", violet: "Violet", pink: "Pink", amber: "Amber",
     glow: "Glow", trail: "Comet tail", "about-trail": "A fading trail of light behind the neon pointer while it moves.", pct: "%",
@@ -759,8 +777,94 @@ const ADVANCED = {
   model: [{ id: "effort" }, { id: "think" }, { id: "precise" }],
   waits: [{ id: "respond_ms", unit: "s", per: 1000 }, { id: "ask_every_ms", unit: "s", per: 1000 }, { id: "quiet_ms", unit: "s", per: 1000 }, { id: "go_on_s", unit: "s" }],
   back: [{ id: "look_back_s", unit: "s", also: showMemory }, { id: "look_back_per_s", unit: "pics", also: showMemory, only: "look_back_s" }],
-  hands: [{ id: "letter_ms", unit: "ms" }, { id: "size", unit: "px", look: () => el("span", { class: "pointer", html: ICON.pointer }) }, { id: "look" }, { id: "color" }, { id: "glow", unit: "pct", per: 0.01 }, { id: "trail" }, { id: "ask_first" }],
+  hands: [{ id: "letter_ms", unit: "ms" }, { id: "ask_first" }],
+  mouse: [{ id: "look" }, { id: "size", unit: "px" }, { id: "color" }, { id: "glow", unit: "pct", per: 0.01 }, { id: "trail" }, { id: "trail_px", unit: "px" }, { id: "pinpoint" }],
 };
+
+const hues = { lime: "#c8ff3e", cyan: "#46e8ff", violet: "#aa78ff", pink: "#ff60c4", amber: "#ffba48" };
+function swatches(value) {
+  const custom = el("input", { id: "color", "aria-label": w("hexMouse"), maxlength: 7, spellcheck: false,
+    pattern: "#[0-9a-fA-F]{6}", required: true, value: (hues[value] || value).toUpperCase() });
+  custom.onkeydown = (e) => {
+    if (e.key === "Enter" && custom.reportValidity()) custom.blur();
+    if (e.key === "Escape") { e.stopPropagation(); custom.value = custom.defaultValue; custom.blur(); }
+  };
+  custom.onchange = () => {
+    if (custom.validity.valid) put("color", custom.value.toLowerCase());
+    else custom.value = custom.defaultValue;
+  };
+  return el("div", { class: "chips", role: "group", "aria-label": w("color") },
+    Object.entries(hues).map(([name, hex]) => el("button", { id: "color-" + name, style: "--chip:" + hex, title: w(name),
+      "aria-label": w(name), "aria-pressed": String((hues[value] || value) === hex), onclick: () => put("color", name) })), custom);
+}
+
+function pointerPanel() {
+  const tabs = el("div", { class: "mouse-tabs" }, ["generalTab", "mouseTab"].map((key, i) =>
+    el("button", { id: key, "aria-pressed": String(!!view.pointerTab === !!i), onclick: () => { view.pointerTab = !!i; draw(); } }, w(key))));
+  if (!view.pointerTab) return el("div", {}, tabs, el("div", { class: "group" }, options("waits")), el("div", { class: "group" }, options("hands")));
+  const canvas = el("canvas", { "aria-hidden": "true" });
+  const demo = el("button", { class: "mouse-demo", id: "mouse-demo", onclick: (e) => {
+    const rect = canvas.getBoundingClientRect();
+    previewPointer(canvas, {}, e.detail ? [e.clientX - rect.left, e.clientY - rect.top] : [rect.width * .68, 40]);
+  } }, canvas, el("span", {}, w("previewMouse")), el("small", {}, w("replayMouse") + " ↗"));
+  requestAnimationFrame(() => previewPointer(canvas));
+  return el("div", { class: "mouse-panel" }, tabs, demo, options("mouse"));
+}
+
+// Illustrate the current settings locally. No mouse input goes to the desktop.
+function previewPointer(canvas, edits = {}, click) {
+  if (!canvas?.isConnected) return;
+  cancelAnimationFrame(canvas.frame);
+  const get = (key) => edits[key] ?? state.advanced[key].value;
+  const neon = get("look") === "neon", color = hues[get("color")] || get("color");
+  const h = get("size"), glow = get("glow"), length = get("trail_px"), width = canvas.clientWidth;
+  const ctx = canvas.getContext("2d"), scale = devicePixelRatio;
+  canvas.width = width * scale;
+  canvas.height = canvas.clientHeight * scale;
+  ctx.scale(scale, scale);
+  const start = performance.now(), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const paint = (now) => {
+    if (!canvas.isConnected) return;
+    const t = still ? 1 : Math.min(1, (now - start) / 480);
+    const [x, y] = click || [width * .68, 31];
+    ctx.clearRect(0, 0, width, canvas.clientHeight);
+    ctx.save();
+    ctx.translate(x, y);
+    if (neon && get("trail") === "on" && !click) {
+      const line = ctx.createLinearGradient(-length, 0, 0, 0);
+      line.addColorStop(0, color + "00"); line.addColorStop(.65, color + "bb"); line.addColorStop(1, "#fff");
+      ctx.strokeStyle = line;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 10 * glow * scale;
+      for (const weight of [6, 2, 1]) {
+        ctx.globalAlpha = 1 / weight;
+        ctx.lineWidth = weight;
+        ctx.beginPath(); ctx.moveTo(-length, 30); ctx.bezierCurveTo(-length*.55, 32, -length*.4, -8, 4, 3); ctx.stroke();
+      }
+    }
+    if (click && t < 1) {
+      ctx.globalAlpha = 1-t;
+      ctx.strokeStyle = neon ? color : "#fff"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, h*(.22 + 1.25*(1-(1-t)**3)), 0, Math.PI*2); ctx.stroke();
+      if (neon && get("pinpoint") === "on") for (let i=0; i<4; i++) {
+        ctx.rotate(Math.PI/2); ctx.fillStyle = "#fff"; ctx.fillRect(h*.33,-1,h*.28,2);
+      }
+    }
+    ctx.globalAlpha = 1;
+    const size = h * (click && t < .18 ? .88 : 1);
+    ctx.scale(size/24, size/24);
+    ctx.shadowColor = color; ctx.shadowBlur = neon ? 13*glow*scale : 0;
+    const fill = ctx.createLinearGradient(0,0,13,14);
+    fill.addColorStop(0, "#fff"); fill.addColorStop(.38, color); fill.addColorStop(1, color);
+    ctx.fillStyle = neon ? fill : "#22252d"; ctx.strokeStyle = neon ? "#0e1016" : "#fff"; ctx.lineWidth = 2;
+    const arrow = new Path2D("M0 2Q-1 -1 2 0L21 8Q24 10 21 11L13 13L11 21Q10 24 8 21Z");
+    ctx.fill(arrow); ctx.shadowBlur = 0; ctx.stroke(arrow);
+    ctx.restore();
+    if (click && t < 1) canvas.frame = requestAnimationFrame(paint);
+    else if (click) previewPointer(canvas);
+  };
+  paint(start);
+}
 function put(id, value) {
   state.advanced[id].value = value;
   draw();
@@ -770,7 +874,9 @@ const options = (part) => ADVANCED[part].filter((o) => state.advanced[o.id] !== 
 function option(o) {
   const { id, look, only } = o, now = state.advanced[id], called = (look) => el("span", { class: "fill what" + look }, w(id), about(id));
   if (!now) return el("div", { class: "row" }, called(" unfit"), el("span", { class: "note" }, w("unfit")));
-  const picture = look?.(), idle = only && !state.advanced[only].value;
+  const picture = look?.(), idle = (only && !state.advanced[only].value)
+    || (["glow", "color", "trail", "trail_px", "pinpoint"].includes(id) && state.advanced.look.value === "classic")
+    || (id === "trail_px" && state.advanced.trail.value === "off");
   // the place of the way back is kept free, so that nothing moves when it comes
   return el("div", { class: "row" + (idle ? " idle" : ""), inert: idle }, called(""), picture, now.value === now.usual ? el("span", { class: "mini" }) : undo(id), now.options ? levels(id) : now.step ? slider(o, picture) : flip(id));
 }
@@ -782,6 +888,7 @@ const undo = (id) => el("button", { class: "mini", id: "undo-" + id, "aria-label
 // One of several.
 function levels(id) {
   const { value, options } = state.advanced[id];
+  if (id === "color") return swatches(value);
   return seg({ id, name: id, value, options: options.map((v) => [v, v]), press: (v) => put(id, v) });
 }
 // On or off.
@@ -807,7 +914,10 @@ function slider({ id, unit, per = 1, also }, picture) {
     if (picture) picture.style.height = v + "px";
     also?.({ [id]: v });
   };
-  const change = (v) => { moved = true; show(v); }, hold = () => { held = Infinity; };
+  const change = (v) => {
+    moved = true; show(v);
+    if (view.pointerTab) previewPointer(document.querySelector("#mouse-demo canvas"), { [id]: v });
+  }, hold = () => { held = Infinity; };
   // whatever takes the focus away ends it as well, and so does drawing it anew: then there is nothing to keep
   const keep = () => {
     held = 0;
@@ -882,7 +992,7 @@ const PAGES = {
       el("div", { class: "box" }, any() ? options("model") : el("div", { class: "row" }, w("unset"))),
       head(w("latency"), "latency"), ["work", "hear"].map(test),
       head(w("look_back"), "look_back", el("span", { class: "side" }, w("look_back_memory"), " ", el("span", { id: "look_back_memory" }, memory({})))), options("back")),
-    el("div", {}, head(w("all")), el("div", { class: "group" }, options("waits")), el("div", { class: "group" }, options("hands"))),
+    pointerPanel(),
   ],
   hello: () => [
     space(330),

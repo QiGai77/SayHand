@@ -147,6 +147,8 @@ When it starts to act. "Just talk" means: only with `[hear] always = true`.
 - `look` (`"neon"`): how the pointer looks. `neon`: bright, in a color of its own, with light around it, a comet tail while it moves and a ring of light where it clicks. `classic`: dark with a light edge, as up to v0.4.0.
 - `color` (`"lime"`): the color of the neon pointer: `lime`, `cyan`, `violet`, `pink`, `amber`, or `#rrggbb`. When several pointers work at the same time, the others take the rest of these colors in this order.
 - `glow` (1.0): how strong the light around the neon pointer is, 0 (none) to 2.
+- `trail_px` (160): maximum length in pixels at 100% scaling, 40–280. Limited to 320 physical pixels on high-DPI displays.
+- `pinpoint` (true): show four small marks around the exact click location. The click ring still appears when off.
 - `trail` (true): the comet tail behind the neon pointer while it moves.
 - `rest_s` (0.5): the pointer stays where it is during a task. It returns to the ball this many seconds after the task ends, 0 to 3600.
 - `still_ms` (50): the user's mouse has to be still for so long before it is borrowed.

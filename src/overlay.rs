@@ -686,11 +686,10 @@ impl Lane {
     }
 
     /// Where it has just been, from the tip back.
-    fn tail(&self, now: Instant) -> Vec<(f32, f32)> {
+    fn tail(&self, now: Instant, scale: f32) -> Vec<(f32, f32)> {
         let tip = (self.at.0 as f32, self.at.1 as f32);
-        let mut out = vec![tip];
-        out.extend(self.way.iter().rev().filter(|p| now.saturating_duration_since(p.0) < COMET).map(|p| p.1).filter(|p| *p != tip));
-        out
+        let recent = self.way.iter().rev().take_while(|p| now.saturating_duration_since(p.0) < COMET);
+        self.neon.clipped(std::iter::once(tip).chain(recent.map(|p| p.1)), scale)
     }
 }
 
@@ -748,12 +747,16 @@ impl Lanes {
                     Cmd::Stay(i) => {
                         if let Some(l) = self.lane(i) {
                             l.stays = true;
+                            if l.leaving.take().is_some() {
+                                l.still = false;
+                                l.way.clear();
+                            }
                         }
                     }
                     Cmd::Leave(i) => {
                         if let Some(l) = self.all.get_mut(&i) {
                             l.stays = false;
-                            if l.pane.shown && l.leaving.is_none() {
+                            if l.placed && l.leaving.is_none() {
                                 l.leaving = Some(Leaving::new(l.at));
                             }
                         }
@@ -790,7 +793,12 @@ impl Lanes {
                 }
                 let fresh = l.way.back().is_some_and(|p| p.0 >= now - Duration::from_millis(wait + 20));
                 if l.placed && (fresh || l.lively(now) || !l.still) {
-                    let _ = self.draw(&mut l, base, now);
+                    if self.draw(&mut l, base, now).is_err() {
+                        l.pane.hide();
+                        continue;
+                    }
+                    // Labels survive a return. Release inactive windows and their DIBs.
+                    if !l.placed && l.tag.is_none() { continue }
                 }
                 self.all.insert(i, l);
             }
@@ -807,6 +815,8 @@ impl Lanes {
             fade = ((1.0 - t) * 4.0).min(1.0);
             if t >= 1.0 {
                 l.pane.hide();
+                l.pane.dib = None;
+                l.words = None;
                 (l.leaving, l.ripple, l.still, l.placed) = (None, None, true, false);
                 l.way.clear();
                 return Ok(());
@@ -822,7 +832,7 @@ impl Lanes {
         // a click presses it down a little
         let press = wave.map_or(1.0, |w| if w < 0.18 { 0.88 } else { 1.0 });
         let body = glow::arrow(high * press, hot);
-        let tail = if l.leaving.is_some() { vec![] } else { l.tail(now) };
+        let tail = if l.leaving.is_some() { vec![] } else { l.tail(now, scale) };
         let shot = glow::Shot { body: &body, hot, high, tail: &tail, wave, fade };
         let mut e = glow::extent(&shot, &l.neon);
         // the words beside it

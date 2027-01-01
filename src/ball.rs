@@ -1064,7 +1064,7 @@ impl Flight {
     /// Where it has just been, from here back, and how long that is.
     fn tail(&self, home: (f32, f32), now: Instant) -> (Vec<(f32, f32)>, f32) {
         const STEPS: u32 = 18;
-        let (mut out, mut long, most): (Vec<(f32, f32)>, f32, f32) = (vec![], 0.0, LONGEST * self.high * self.k);
+        let (mut out, mut long, most): (Vec<(f32, f32)>, f32, f32) = (vec![], 0.0, self.neon.map_or(LONGEST * self.high * self.k, |n| n.limit(self.k)));
         for i in 0..=STEPS {
             let Some((mut p, _)) = self.seen(home, now - self.reaches() * i / STEPS) else { break };
             if let Some(&last) = out.last() {

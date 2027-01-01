@@ -47,7 +47,7 @@ const fn choice(section: &'static str, key: &'static str, words: &'static [&'sta
 }
 
 /// The values that count for all models. Their defaults are those of defaults/settings.toml.
-static ALL: [Setting; 13] = [
+static ALL: [Setting; 15] = [
     number("live", "respond_ms", [200.0, 3000.0, 100.0], [200.0, 10_000.0], |c| c.live.respond_ms as f64),
     number_or_never("live", "ask_every_ms", [500.0, 10_000.0, 500.0], [500.0, 60_000.0], |c| c.live.ask_every_ms as f64),
     number("screen", "quiet_ms", [0.0, 1000.0, 100.0], [0.0, 10_000.0], |c| c.screen.quiet_ms as f64),
@@ -58,6 +58,8 @@ static ALL: [Setting; 13] = [
     choice("mouse", "color", &["lime", "cyan", "violet", "pink", "amber"], |c| c.mouse.color.trim().to_ascii_lowercase()),
     number("mouse", "glow", [0.0, 2.0, 0.1], [0.0, 2.0], |c| c.mouse.glow),
     switch("mouse", "trail", |c| c.mouse.trail),
+    number("mouse", "trail_px", [40.0, 280.0, 20.0], [40.0, 280.0], |c| c.mouse.trail_px as f64),
+    switch("mouse", "pinpoint", |c| c.mouse.pinpoint),
     switch("session", "ask_first", |c| c.session.ask_first),
     number_or_never("model", "look_back_s", [10.0, 60.0, 5.0], [10.0, 60.0], |c| c.model.look_back_s as f64),
     number("model", "look_back_per_s", [2.0, 15.0, 1.0], [1.0, 30.0], |c| c.model.look_back_per_s as f64),
@@ -117,6 +119,8 @@ pub fn chosen(id: &str, value: &str, cfg: &Config) -> Option<Lines> {
     let p = &cfg.provider;
     let of_the_model = |key, value| vec![(format!("provider.{}", p.name), key, value)];
     match (id, value) {
+        ("color", _) if value.starts_with('#') && crate::glow::named(value).is_some() =>
+            Some(vec![("mouse".into(), "color", text(value))]),
         ("effort", _) => Depths::of(p).words().contains(&value).then(|| of_the_model("effort", text(value))),
         ("think", "on" | "off") if Depths::of(p) == Depths::Switch => Some(of_the_model("effort", text(if value == "on" { LONGER } else { "none" }))),
         ("precise", "on" | "off") if !p.api.traits().aims => Some(of_the_model("precise", (value == "on").to_string())),
@@ -247,11 +251,15 @@ mod tests {
                 assert_eq!(state(&after(DELIVERED, &[(s.key, &value)]), false)[s.key]["value"], shown, "{} = {value}", s.key);
             }
         }
+        let custom = after(DELIVERED, &[("color", "#0077FF"), ("trail_px", "100"), ("pinpoint", "off")]);
+        let n = custom.mouse.neon().unwrap();
+        assert_eq!((n.color, n.trail_px, n.pinpoint), ([0, 119, 255], 100, false));
+        assert!(chosen("color", "#notrgb", &custom).is_none());
         let c = after(DELIVERED, &[("go_on_s", "0.6000000000000001"), ("letter_ms", "40")]);
         assert_eq!((c.session.go_on_s, c.keyboard.letter_ms), (0.6, 40));
         // neither beside the slider nor something else
         let c = Config::delivered();
-        for (id, value) in [("size", "50"), ("size", "0"), ("size", "large"), ("letter_ms", "1"), ("ask_every_ms", "-500"), ("ask_first", "1"), ("max_parallel", "3"), ("color", "teal"), ("look", "shiny"), ("glow", "3")] {
+        for (id, value) in [("size", "50"), ("size", "0"), ("size", "large"), ("letter_ms", "1"), ("ask_every_ms", "-500"), ("ask_first", "1"), ("max_parallel", "3"), ("color", "teal"), ("look", "shiny"), ("glow", "3"), ("trail_px", "320"), ("pinpoint", "maybe")] {
             assert!(chosen(id, value, &c).is_none(), "{id} = {value}");
         }
     }

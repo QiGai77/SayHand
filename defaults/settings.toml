@@ -102,6 +102,8 @@ stroke_ms = 60                     # drawing with speed = "fast": least time for
 look = "neon"                      # neon: bright, with light around it and a comet tail | classic: dark with a light edge
 color = "lime"                     # neon color: lime | cyan | violet | pink | amber | "#rrggbb"
 glow = 1.0                         # how strong the light around the neon pointer is, 0-2
+trail_px = 160                     # maximum trail length at 100% scaling, 40-280
+pinpoint = true                    # mark the exact click with four short ticks
 trail = true                       # comet tail behind the neon pointer while it moves
 
 [keyboard]

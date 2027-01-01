@@ -62,11 +62,13 @@ pub struct Neon {
     pub glow: f32,
     /// A comet tail behind it while it moves.
     pub trail: bool,
+    pub trail_px: u32,
+    pub pinpoint: bool,
 }
 
 impl Default for Neon {
     fn default() -> Self {
-        Self { color: LIME, glow: 1.0, trail: true }
+        Self { color: LIME, glow: 1.0, trail: true, trail_px: 160, pinpoint: true }
     }
 }
 
@@ -74,6 +76,32 @@ impl Neon {
     /// The same, in the color of another pointer that works beside it.
     pub fn lane(self, i: usize) -> Self {
         Self { color: lane(i, self.color), ..self }
+    }
+
+    /// Bound the path before calculating the backing bitmap, including diagonal monitor jumps.
+    pub fn limit(&self, scale: f32) -> f32 {
+        if self.trail { (self.trail_px as f32 * scale).min(320.0) } else { 0.0 }
+    }
+
+    /// Clip the last segment instead of dropping the entire tail on a fast move.
+    pub fn clipped(&self, points: impl IntoIterator<Item = (f32, f32)>, scale: f32) -> Vec<(f32, f32)> {
+        let mut left = self.limit(scale);
+        let mut out: Vec<(f32, f32)> = Vec::new();
+        for p in points {
+            if left <= 0.0 { break }
+            if let Some(&a) = out.last() {
+                let (dx, dy) = (p.0 - a.0, p.1 - a.1);
+                let d = dx.hypot(dy);
+                if d < 0.5 { continue }
+                if d >= left {
+                    out.push((a.0 + dx * left / d, a.1 + dy * left / d));
+                    break;
+                }
+                left -= d;
+            }
+            out.push(p);
+        }
+        out
     }
 
     /// How far its light reaches beyond its edge, for a pointer so many pixels high.
@@ -357,11 +385,20 @@ pub fn paint(sheet: &mut Sheet, s: &Shot, n: &Neon) {
                     sheet.over(i, color, (-e.max(0.0) / soft_ring).exp() * 0.55 * left * glow.min(1.4) * fade);
                 }
                 sheet.over(i, mix(color, white, 0.35), cover(e) * left * fade);
+                if n.pinpoint {
+                    let (dx, dy) = ((p.0 - s.hot.0).abs(), (p.1 - s.hot.1).abs());
+                    let tick = (dx.min(dy) - line * 0.45).max((dx.max(dy) - s.high * 0.47).abs() - s.high * 0.14);
+                    sheet.over(i, rim, cover(tick - 0.9) * left * fade);
+                    sheet.over(i, white, cover(tick) * left * fade);
+                }
             }
             if tl < f32::MAX {
                 // the core of the tail is white at its head and the color further back
                 let k = (1.0 - along).powf(1.3);
-                sheet.over(i, mix(color, white, 0.55 * k), cover(tl) * k * 0.95 * fade);
+                // A fine pearl core down the middle of the tapered ribbon.
+                let spine = (tl + s.high * 0.2 * (1.0 - along).powf(0.8)) / line;
+                let pearl = (-spine * spine * 2.5).exp();
+                sheet.over(i, mix(color, white, k * (0.32 + 0.60 * pearl)), cover(tl) * k * 0.95 * fade);
             }
             if body < line + 1.0 {
                 sheet.over(i, rim, cover(body - line) * 0.92 * fade);
@@ -423,6 +460,22 @@ mod tests {
 
     fn shot<'a>(body: &'a [(f32, f32)], tail: &'a [(f32, f32)], wave: Option<f32>) -> Shot<'a> {
         Shot { body, hot: (60.0, 60.0), high: 28.0, tail, wave, fade: 1.0 }
+    }
+
+    #[test]
+    fn bounded_trails_and_click_marks() {
+        let n = Neon::default();
+        let pts = [(0.0, 0.0), (0.0, 60.0), (3000.0, 4060.0)];
+        assert_eq!(n.clipped(pts, 1.0), [pts[0], pts[1], (60.0, 140.0)]);
+        assert_eq!(n.limit(4.0), 320.0);
+        assert!(Neon { trail: false, ..n }.clipped(pts, 1.0).is_empty());
+        let body = arrow(28.0, (60.0, 60.0));
+        let mut a = Sheet::new(120, 120);
+        let mut b = Sheet::new(120, 120);
+        let s = shot(&body, &[], Some(0.2));
+        paint(&mut a, &s, &n);
+        paint(&mut b, &s, &Neon { pinpoint: false, ..n });
+        assert!(a.alpha(47, 60) > b.alpha(47, 60));
     }
 
     #[test]

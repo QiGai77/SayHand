@@ -14,7 +14,7 @@ Operate a Windows PC by voice. You say what you want; a model looks at screensho
 - **It does not take your mouse.** It has a pointer of its own and borrows the system pointer only for the moment of a click. Click or press a key and it stops; once you keep still it looks at the screen again and goes on.
 - **It works with any program.** It only sees screenshots and only sends mouse and keyboard input. No browser extension, no accessibility API.
 - **No window in your way.** There is only a small ball at the top of the screen. While it works, the name of the task and a stop button appear beside it.
-- **A neon pointer.** Its pointer is bright with a soft glow, draws a comet tail while it moves and sends out a ring of light where it clicks, so it is easy to follow on dark and light screens alike. Several pointers can work at once, each with a color and a label of its own. Color, glow and tail can be changed under Advanced, or switched back to the classic look.
+- **Neon pointer.** Click the preview under Advanced → Pointer to try the click marker. Pick a preset or enter #RRGGBB, tune size, glow and trail length, or switch back to Classic. Run `sayhand cursor` to see several labeled pointers in a visual demo. Live tasks still use one pointer.
 
 <p align="center">
   <img src="docs/images/neon-colors.png" width="420" alt="The neon pointer in five colors, on dark and on light, the last one clicking">
