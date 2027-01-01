@@ -50,6 +50,7 @@ mod offers;
 mod overlay;
 mod phrases;
 mod pointer_lease;
+mod parallel_inspect;
 mod probe;
 mod prompts;
 mod proxy;
@@ -71,6 +72,8 @@ mod voice;
 mod wincrypt;
 mod wire;
 mod write_along;
+mod work_lanes;
+mod work_pool;
 
 use agent::{Agent, Ev, Hearing, Opts, Parts};
 use anyhow::{Context, Result, bail};
@@ -98,6 +101,7 @@ const HELP: &str = concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION"
   prompt           输出发给模型的提示词和工具定义
   mic              测量各麦克风的音量，不保存、不联网
   cursor           演示光标叠加层
+  parallel-inspect <任务文件.json> --send-crops    并行分析指定屏幕区域（真实模型请求，仅发送指定截图区域，不控制鼠标键盘）
   annotate-demo    演示屏幕标注；--png <目录> 输出为图片
   bench <targets.json> <图片目录> [--limit <n>]    测量点击命中率和延迟，产生费用
 
@@ -580,9 +584,19 @@ async fn run(mut cfg: config::Config, prompts: prompts::Prompts, mut args: Args,
         if let Some(a) = &face {
             a.ball.pointer(cfg.mouse.size, rest);
             a.ball.look(cfg.mouse.neon());
-            overlay::Tip::new(a.ball.clone(), rest)
+            let tip = overlay::Tip::new(a.ball.clone(), rest);
+            if let Some(neon) = cfg.mouse.neon() {
+                // The ball remains the real input pointer; the worker layer never receives input.
+                match overlay::Overlay::start(Default::default(), cfg.mouse.size, rest, Some(neon)) {
+                    Ok(o) => tip.with_workers(o),
+                    Err(e) => { println!("并行指针不可用：{e:#}"); tip }
+                }
+            } else { tip }
         } else {
-            overlay::Overlay::start(stop.clone(), cfg.mouse.size, rest, cfg.mouse.neon()).map(|o| overlay::Tip::new(o, rest)).unwrap_or_else(|e| {
+            overlay::Overlay::start(stop.clone(), cfg.mouse.size, rest, cfg.mouse.neon()).map(|o| {
+                let tip = overlay::Tip::new(o.clone(), rest);
+                if cfg.mouse.neon().is_some() { tip.with_workers(o) } else { tip }
+            }).unwrap_or_else(|e| {
             println!("光标叠加层不可用：{e:#}");
             overlay::Tip::default()
         })
@@ -787,6 +801,23 @@ async fn command(mut args: Args) -> Result<()> {
         "check" => check(&cfg),
         "mic" => mic(&cfg),
         "cursor" => cursor(&cfg),
+        "parallel-inspect" => {
+            if !args.flag("--send-crops") {
+                bail!("此命令会把指定屏幕区域发给已配置的模型并产生费用，需要 --send-crops");
+            }
+            let path = args.rest.first().context("缺少任务 JSON 文件")?.clone();
+            args.rest.remove(0);
+            args.done()?;
+            let task = parallel_inspect::load(Path::new(&path))?;
+            let auth = authorize(&cfg).await?;
+            let http = vision::client()?;
+            let service = own_service(&cfg, &auth, &http).await?;
+            let log = log::Log::start(&cfg.log)?;
+            let ledger = ledger::Ledger::open(&Path::new(&cfg.log.dir).join("costs.jsonl"), cfg.budget.clone(), cfg.provider.price.clone())?.on_plan(auth.plan().is_some());
+            let line = service.map(|s| conversation::Line::telling_all(cfg.provider.clone(), auth.clone(), log, http.clone()).at_service(Some(s)));
+            let v = Arc::new(vision::Vision { http, auth, provider: cfg.provider.clone(), quality: cfg.screen.jpeg_quality, prompts: Arc::new(prompts), case: prompts::Case::of(&cfg), line });
+            parallel_inspect::run(&cfg, v, ledger, task).await
+        }
         "annotate-demo" => {
             let png = args.value("--png")?;
             args.done()?;

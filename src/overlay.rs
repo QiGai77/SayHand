@@ -6,6 +6,7 @@
 use crate::annotate::{Draw, Rgb};
 use crate::annotate_window::{D2, Dib, Pill};
 use crate::glow::{self, Neon};
+use crate::work_lanes::{Book, Key};
 use std::collections::{HashMap, VecDeque};
 use anyhow::{Context, Result};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -134,6 +135,12 @@ pub struct Tip {
     /// So long after the last thing it did it goes by itself, unless a task is going on.
     rest: Duration,
     now: Arc<Mutex<Place>>,
+    workers: Option<Arc<Workers>>,
+}
+
+struct Workers {
+    overlay: Overlay,
+    book: Mutex<Book>,
 }
 
 /// So long after the last thing it did it may be in the middle of something.
@@ -160,7 +167,34 @@ impl Default for Tip {
 
 impl Tip {
     pub fn new(p: impl Pointer + 'static, rest: Duration) -> Self {
-        Self { pointer: Arc::new(p), rest, now: Arc::default() }
+        Self { pointer: Arc::new(p), rest, now: Arc::default(), workers: None }
+    }
+
+    pub fn with_workers(mut self, overlay: Overlay) -> Self {
+        self.workers = Some(Arc::new(Workers { overlay, book: Mutex::default() }));
+        self
+    }
+
+    /// These lanes only indicate real checks/queued steps. They never call InputSink.
+    pub fn show_worker(&self, key: Key, at: (i32, i32), label: &str) {
+        let Some(w) = &self.workers else { return };
+        let mut b = w.book.lock().unwrap();
+        if let Some(id) = b.show(key) {
+            let lane = w.overlay.lane(id);
+            lane.tag(Some(label.chars().filter(|c| !c.is_control()).take(30).collect()));
+            lane.stay();
+            lane.at(at.0, at.1);
+        }
+    }
+
+    pub fn retain_workers(&self, keep: impl FnMut(Key) -> bool) {
+        let Some(w) = &self.workers else { return };
+        let mut b = w.book.lock().unwrap();
+        for id in b.retain(keep) {
+            let lane = w.overlay.lane(id);
+            // A retired worker must not linger or draw a fictitious click.
+            lane.clear();
+        }
     }
 
     /// None while it is not on the screen.
@@ -257,16 +291,21 @@ enum Cmd {
     Stay(u8),
     Leave(u8),
     Tag(u8, Option<String>),
+    Clear(u8),
     Bar(Option<Bar>),
 }
 
 /// The pointers, as seen by one of them: this one is number `.1`.
+#[derive(Clone)]
 pub struct Overlay(Sender<Cmd>, u8);
 
 impl Overlay {
     /// Another pointer beside this one, working at the same time. It has a color of its own; with the dark look there is only the first.
     pub fn lane(&self, i: u8) -> Self {
         Self(self.0.clone(), i)
+    }
+    fn clear(&self) {
+        let _ = self.0.send(Cmd::Clear(self.1));
     }
 }
 
@@ -504,7 +543,7 @@ fn serve(mut w: Window, mut pill: Option<Pill>, stop: StopButton, rest: Duration
                 Cmd::Stay(0) => (stays, leave) = (true, false),
                 Cmd::Leave(0) => (stays, leave) = (false, true),
                 // the dark pointer is only ever one, and says nothing
-                Cmd::At(..) | Cmd::Press(_) | Cmd::Stay(_) | Cmd::Leave(_) | Cmd::Tag(..) => {}
+                Cmd::At(..) | Cmd::Press(_) | Cmd::Stay(_) | Cmd::Leave(_) | Cmd::Tag(..) | Cmd::Clear(_) => {}
                 Cmd::Bar(b) => {
                     if let Some(p) = &mut pill {
                         stop.set(p.put(b.as_ref(), born.elapsed()));
@@ -608,7 +647,11 @@ impl Pane {
             RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(proc), hInstance: module.into(), lpszClassName: class, ..Default::default() });
             let ex = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW;
             let hwnd = CreateWindowExW(ex, class, w!("sayhand pointer"), WS_POPUP, 0, 0, 0, 0, None, None, Some(module.into()), None)?;
-            let _ = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+            if let Err(e) = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) {
+                // Do not let a verification indicator contaminate the screenshots.
+                let _ = DestroyWindow(hwnd);
+                return Err(e.into());
+            }
             Ok(Self { hwnd, dib: None, shown: false })
         }
     }
@@ -724,6 +767,8 @@ impl Lanes {
                 Err(RecvTimeoutError::Timeout) => None,
                 Err(RecvTimeoutError::Disconnected) => return,
             };
+            // Don't let a flood of movement messages starve repaint/stop handling.
+            let mut processed = 0;
             while let Some(c) = next {
                 let now = Instant::now();
                 match c {
@@ -734,7 +779,7 @@ impl Lanes {
                             }
                             (l.at, l.busy, l.still, l.placed) = ((x, y), now, false, true);
                             l.way.push_back((now, (x as f32, y as f32)));
-                            while l.way.front().is_some_and(|p| now.saturating_duration_since(p.0) > COMET) {
+                            while l.way.len() > 64 || l.way.front().is_some_and(|p| now.saturating_duration_since(p.0) > COMET) {
                                 l.way.pop_front();
                             }
                         }
@@ -761,6 +806,9 @@ impl Lanes {
                             }
                         }
                     }
+                    Cmd::Clear(i) => {
+                        self.all.remove(&i);
+                    }
                     Cmd::Tag(i, words) => {
                         if let Some(l) = self.lane(i) {
                             (l.tag, l.still) = (words.filter(|w| !w.trim().is_empty()), false);
@@ -773,6 +821,8 @@ impl Lanes {
                         (bar, drawn) = (b, Instant::now());
                     }
                 }
+                processed += 1;
+                if processed >= 64 { break }
                 next = rx.try_recv().ok();
             }
             if let (Some(b), Some(p)) = (bar.as_ref().filter(|b| b.moves && drawn.elapsed() >= BAR_STEP), &mut pill) {

@@ -31,7 +31,18 @@ impl Agent {
                 self.log.ev("ignored", json!({"id": a.flight, "action": name}));
                 a.closed = true;
             } else {
-                a.queue.push_back(Queued { action, call, target });
+                let indicator = if action.presses() && !matches!(action, Action::Drag { .. }) {
+                    action.point().map(|point| {
+                        self.worker_sequence += 1;
+                        let key = WorkKey { flight: a.flight, sequence: self.worker_sequence, stage: WorkStage::Queued };
+                        // This step was accepted into the existing input queue. The
+                        // real pointer, not this indicator, executes it later.
+                        let status = if self.practice { "预演队列" } else { "等待执行" };
+                        self.tip.show_worker(key, point, &format!("{status}：{}", target.as_ref().map_or("点击", |t| t.what.as_str())));
+                        key
+                    })
+                } else { None };
+                a.queue.push_back(Queued { action, call, target, indicator });
                 // what comes after the next picture is for the next answer
                 a.closed = last;
             }
@@ -78,6 +89,9 @@ impl Agent {
         let Some(q) = a.queue.pop_front() else {
             return if a.closed { self.row_over() };
         };
+        if let Some(key) = q.indicator {
+            self.tip.retain_workers(|k| k != key);
+        }
         let frame = frame.unwrap_or_else(|| a.seen.frame.clone());
         a.basis = match q.action.point() {
             // what is meant is new since the picture the model saw
@@ -331,6 +345,7 @@ impl Agent {
 
     /// Cancel everything that was decided so far, keep the task.
     pub(super) fn interrupt(&mut self) {
+        self.tip.retain_workers(|_| false);
         self.generation.fetch_add(1, Ordering::Relaxed);
         self.drop_flights(|_| true);
         (self.dirty, self.look, self.held, self.put_off) = (false, None, None, None);

@@ -12,6 +12,7 @@ use crate::annotate::{self, Cmd, Effect, How, Ink, Look, P, Place, Seen, Shape, 
 use crate::ledger::{Hold, Ledger};
 use crate::level_meter::{Hint, Monitor, db};
 use crate::overlay::{Bar, Press, Tip};
+use crate::work_lanes::{Key as WorkKey, Stage as WorkStage};
 use crate::{fast, keys, say, settings_window, ui};
 use crate::log::Log;
 use crate::laps::Laps;
@@ -907,6 +908,7 @@ struct Queued {
     action: Action,
     call: String,
     target: Option<Pressed>,
+    indicator: Option<WorkKey>,
 }
 
 /// Only for the log: would it have been right to press all the same?
@@ -1118,6 +1120,7 @@ pub struct Agent {
     /// Since when somebody listens.
     greeted: Instant,
     tip: Tip,
+    worker_sequence: u64,
     /// It has been told to stay on the screen.
     stays: bool,
     /// When the last task that is gone by now was done; None if it ended in another way.
@@ -1288,6 +1291,7 @@ impl Agent {
             quiet: false,
             greeted: now,
             tip,
+            worker_sequence: 0,
             stays: false,
             was_done: None,
             stopped: false,
@@ -1617,6 +1621,13 @@ impl Agent {
     }
 
     fn show_bar(&mut self) {
+        // A result from a superseded flight must never keep a pointer on screen.
+        let clear = self.stopped || self.paused.is_some() || self.session.is_none();
+        self.tip.retain_workers(|key| !clear && match key.stage {
+            WorkStage::Checking => self.flights.contains_key(&key.flight),
+            WorkStage::Queued => self.acting.as_ref().is_some_and(|a|
+                a.flight == key.flight && a.queue.iter().any(|q| q.indicator == Some(key))),
+        });
         let turn = self.users_turn();
         if turn != std::mem::replace(&mut self.turn, turn) {
             self.at_rest = self.own_hand.is_none_or(|t| t.elapsed() > OWN_HAND);
