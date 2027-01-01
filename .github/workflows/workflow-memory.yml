@@ -1,0 +1,37 @@
+name: Workflow memory and speed regression
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "assets/settings.html"
+      - "defaults/settings.toml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "build.rs"
+      - ".github/workflows/workflow-memory.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: workflow-memory-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Stable Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Native Windows compile and resource check
+        run: cargo +stable check --locked --all-targets
+      - name: Workflow memory, GPT labels and full agent routing
+        run: cargo +stable test --locked --bin sayhand workflow
+      - name: Exact-frame encoding cache
+        run: cargo +stable test --locked --bin sayhand encode_cache
+      - name: Turbo animation path
+        run: cargo +stable test --locked --bin sayhand turbo_visual_travel
+      - name: Settings speed compatibility
+        run: cargo +stable test --locked --bin sayhand the_names_of_the_three_speeds_are_still_understood

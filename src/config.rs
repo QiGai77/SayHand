@@ -39,6 +39,8 @@ pub enum Speed {
     Slow,
     #[serde(alias = "balanced")]
     Fast,
+    /// Only the cosmetic pointer movement is shorter; all input safety checks remain.
+    Turbo,
 }
 
 /// How long our own pointer takes for its way: ms for any way, more for each 1000 px, and at most.
@@ -1248,6 +1250,7 @@ mod tests {
     fn the_names_of_the_three_speeds_are_still_understood() {
         let speed = |name: &str| Config::parse(&format!("[mouse]\nspeed = {name:?}"), None).unwrap().mouse.speed;
         assert_eq!(["fast", "balanced", "slow", "deliberate"].map(speed), [Speed::Fast, Speed::Fast, Speed::Slow, Speed::Slow]);
+        assert_eq!(speed("turbo"), Speed::Turbo);
         assert_eq!(Config::default().mouse.speed, Speed::Fast);
         // whoever never touched it gets the new line with the next version
         let now = renew("[mouse]\nspeed = \"balanced\"\n", "[mouse]\nspeed = \"balanced\"\n", include_str!("../defaults/settings.toml"));

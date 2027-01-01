@@ -296,7 +296,7 @@ fn chosen(id: &str, value: &str, cfg: &Config) -> Option<Lines> {
         ("speed", "fast" | "normal") => line(&format!("provider.{}", gpt(cfg)), "tier", if value == "fast" { FAST } else { STANDARD }),
         (SPEED_DEEPSEEK, "fast" | "normal") => line(&format!("provider.{}", used_as(cfg, Api::DeepSeek)), "speed", value),
         (SPEED_CUSTOM, "fast" | "normal") => line(&format!("provider.{}", used_as(cfg, Api::Custom)), "speed", value),
-        ("pointer", "fast" | "slow") => line("mouse", "speed", value),
+        ("pointer", "fast" | "slow" | "turbo") => line("mouse", "speed", value),
         ("lang", "zh" | "en") => line("app", "language", value),
         ("mic", _) => line("audio", "microphone", value),
         (EAR, "live") => line("live", "model", GPT_LIVE),
@@ -426,7 +426,7 @@ impl Accounts {
         speed["why"] = why.unwrap_or("").into();
         let rows = [
             speed,
-            gives("pointer", "pointer", if cfg.mouse.speed == Speed::Slow { "slow" } else { "fast" }, [["slow", "slow"], ["fast", "fast"]]),
+            json!({"id":"pointer", "name":"pointer", "value": match cfg.mouse.speed { Speed::Slow => "slow", Speed::Fast => "fast", Speed::Turbo => "turbo" }, "options":[["slow","slow"],["fast","fast"],["turbo","turbo"]]}),
             gives(EAR, EAR, if cfg.live.model.trim().is_empty() { "letters" } else { "live" }, [["live", "live"], ["letters", "letters"]]),
             paces(SPEED_DEEPSEEK, cfg.pace(used_as(&cfg, Api::DeepSeek), Api::DeepSeek).name()),
             paces(SPEED_CUSTOM, cfg.pace(used_as(&cfg, Api::Custom), Api::Custom).name()),
@@ -450,6 +450,7 @@ impl Accounts {
             "rows": rows,
             "talk": {"mode": if cfg.always() { "open" } else { "key" }, "key": cfg.hotkeys.talk, "name": keys::pretty(&cfg.hotkeys.talk), "mic": mic, "mics": mics},
             "prefs": {"lines": memory::items(&self.preferences()), "most": memory::MOST, "log": Self::memory().is_ok_and(|m| m.any())},
+            "workflows": Self::memory().ok().and_then(|m| m.workflows().list().ok()).unwrap_or_default().iter().map(|w| json!({"name": w.name, "steps": w.steps.len(), "items": w.steps})).collect::<Vec<_>>(),
         })
     }
 
@@ -482,6 +483,15 @@ impl Accounts {
     /// Delete what was done on the days before and today; whoever is at work forgets it, too.
     pub fn clear_history(&self) -> Result<()> {
         Self::memory()?.clear()
+    }
+
+    pub fn clear_workflows(&self) -> Result<()> {
+        Self::memory()?.clear_workflows()
+    }
+
+    pub fn forget_workflow(&self, name: &str) -> Result<()> {
+        Self::memory()?.forget_workflow(name)?;
+        Ok(())
     }
 
     fn write(&self, lines: Lines) -> Result<()> {

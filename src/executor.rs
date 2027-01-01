@@ -371,6 +371,8 @@ const HAIR: i32 = 4;
 
 /// From one line of a drawing to where the next one begins: there are many of them, and the eye follows the lines.
 const HOP: Way = [30.0, 60.0, 130.0];
+/// Only the virtual pointer's animation; real input and settle timings are unchanged.
+const TURBO_TRAVEL: Way = [8.0, 12.0, 28.0];
 
 /// How long our own pointer takes for its way.
 #[derive(Clone, Copy)]
@@ -616,7 +618,7 @@ impl Executor {
 
     /// In the middle of a line: this is not the first piece of it, and one more comes.
     fn drawing(&self) -> bool {
-        self.speed == Speed::Fast && self.grip.button.is_some() && self.grip.moves > 1 && self.next.is(Next::MOVES)
+        self.speed != Speed::Slow && self.grip.button.is_some() && self.grip.moves > 1 && self.next.is(Next::MOVES)
     }
 
     /// The step just done and the next one belong to a drawing: nobody has to look what the screen makes of it in between.
@@ -639,7 +641,7 @@ impl Executor {
         let dur = Duration::from_secs_f64((dx.hypot(dy) / pace).clamp(least, DRAG[1]));
         let (ox, oy) = std::mem::replace(&mut self.grip.way, (dx, dy));
         // by more than 45 degrees
-        if self.speed == Speed::Fast && dx * ox + dy * oy < 0.7 * dx.hypot(dy) * ox.hypot(oy) {
+        if self.speed != Speed::Slow && dx * ox + dy * oy < 0.7 * dx.hypot(dy) * ox.hypot(oy) {
             self.pass(gen_, Instant::now() + CORNER)?;
         }
         let (t0, n) = (Instant::now(), (dur.as_millis() / 7).max(2) as u32);
@@ -784,6 +786,7 @@ impl Executor {
         });
         let pace = match self.speed {
             Speed::Slow => self.paces.slow,
+            Speed::Turbo => TURBO_TRAVEL,
             Speed::Fast if self.follows && self.grip.drew => HOP,
             Speed::Fast if self.follows => self.paces.in_a_row,
             Speed::Fast => self.paces.fast,
@@ -1221,7 +1224,7 @@ impl Executor {
             Action::Release => {
                 if self.grip.button.is_some() {
                     self.pass(gen_, Instant::now() + DROP)?;
-                    self.grip.drew = self.speed == Speed::Fast && self.grip.moves > 1;
+                    self.grip.drew = self.speed != Speed::Slow && self.grip.moves > 1;
                 }
                 self.last_press = Instant::now();
                 self.let_go();
@@ -2889,6 +2892,21 @@ mod tests {
         });
         assert_eq!(r.go(Action::OpenApp { name: "c".into() }), Kind::Done { changed: true });
         assert_eq!(r.events(), ["key 0x11 true", "key 0x41 true", "key 0x41 false", "key 0x11 false", "u63", "key 0xd true", "key 0xd false"]);
+    }
+
+    #[test]
+    fn turbo_visual_travel_is_shorter_and_exact() {
+        let m = Mouse::default();
+        let from = (10, 10);
+        let to = (1010, 10);
+        let (fast, d_fast) = path(from, to, m.fast_ms);
+        let (turbo, d_turbo) = path(from, to, TURBO_TRAVEL);
+        assert_eq!(fast.last(), Some(&to));
+        assert_eq!(turbo.last(), Some(&to));
+        assert_eq!(d_fast, Duration::from_millis(130));
+        assert_eq!(d_turbo, Duration::from_millis(20));
+        assert!(d_turbo < d_fast);
+        assert!(path(from, from, TURBO_TRAVEL).0.is_empty());
     }
 
     #[test]

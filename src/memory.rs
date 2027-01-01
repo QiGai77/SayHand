@@ -214,6 +214,25 @@ impl Memory {
         self.days > 0
     }
 
+    pub fn workflows(&self) -> crate::workflow::Store {
+        crate::workflow::Store::at(&self.dir)
+    }
+
+    pub fn clear_workflows(&self) -> Result<()> {
+        self.workflows().clear()?;
+        *CLEARED.lock().unwrap().entry(self.dir.clone()).or_default() += 1;
+        Ok(())
+    }
+
+    pub fn forget_workflow(&self, name: &str) -> Result<bool> {
+        let removed = self.workflows().forget(name)?;
+        if removed {
+            // Invalidate any live conversation which may still have the advice.
+            *CLEARED.lock().unwrap().entry(self.dir.clone()).or_default() += 1;
+        }
+        Ok(removed)
+    }
+
     // ---- preferences ----
 
     /// Empty: there are none.

@@ -682,6 +682,18 @@ impl Window {
                     self.say(&json!({"say": "unsaved"}));
                 }
             }
+            "clear-workflows" => {
+                if let Err(e) = self.app.accounts().clear_workflows() {
+                    complain(&format!("{e:#}"));
+                }
+                self.state();
+            }
+            "forget-workflow" => {
+                if let Err(e) = self.app.accounts().forget_workflow(s("name")) {
+                    complain(&format!("{e:#}"));
+                }
+                self.state();
+            }
             "forget" => {
                 if let Err(e) = self.app.accounts().clear_history() {
                     complain(&format!("{e:#}"));

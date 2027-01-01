@@ -70,6 +70,8 @@ mod voice;
 mod wincrypt;
 mod wire;
 mod write_along;
+mod workflow;
+mod encode_cache;
 
 use agent::{Agent, Ev, Hearing, Opts, Parts};
 use anyhow::{Context, Result, bail};
@@ -517,7 +519,7 @@ async fn run(mut cfg: config::Config, prompts: prompts::Prompts, mut args: Args,
         conversation::Line::telling_all(cfg.provider.clone(), auth.clone(), log.clone(), http.clone()).at_service(service)
     });
     let elevated = input::we_are_elevated() && sim.is_none();
-    let case = prompts::Case { screens, elevated, whole, ahead: whole && talk.is_some(), memory: memory.is_some(), records: memory.as_ref().is_some_and(|m| m.records()), ..prompts::Case::of(&cfg) };
+    let case = prompts::Case { screens, elevated, whole, ahead: whole && talk.is_some(), memory: memory.is_some(), workflow: execute && memory.is_some() && sim.is_none(), records: memory.as_ref().is_some_and(|m| m.records()), ..prompts::Case::of(&cfg) };
     let vision = Arc::new(vision::Vision { http, auth, provider: cfg.provider.clone(), quality: cfg.screen.jpeg_quality, prompts: Arc::new(prompts), case, line });
     let generation = Arc::new(AtomicU64::new(1));
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();

@@ -225,6 +225,9 @@ impl Agent {
         if cleared != self.kept.cleared {
             self.kept.cleared = cleared;
             // nor is it to be found in what the model has been told so far
+            if self.task.workflow.as_ref().is_some_and(|name| m.workflows().find(name).ok().flatten().is_none()) {
+                self.task.workflow = None;
+            }
             self.past.clear();
             self.tails.clear();
             self.drop_flights(|_| true);
@@ -261,6 +264,139 @@ impl Agent {
             [one] => format!("\npast_days has records of {one}."),
             [first, .., last] => format!("\npast_days has records of {first} to {last}."),
         }
+    }
+
+    /// Direct user commands operate locally; none of these are read from screen
+    /// text or generated model tool calls. Normal words go through unchanged.
+    pub(super) fn workflow_words(&mut self, words: String) -> Option<String> {
+        use crate::workflow::{Command, Workflow, Step as Learned};
+        let command = crate::workflow::command(&words);
+        let Some(memory) = self.kept.memory.clone() else {
+            if command.is_some() { self.workflow_notice("工作流记忆不可用", "Workflow memory unavailable"); return None; }
+            return Some(words);
+        };
+        let store = memory.workflows();
+        // A saved alias is an exact match only, not fuzzy inference. It adds
+        // advice to the normal model request without automatically controlling the desktop.
+        let idle = self.acting.is_none() && self.confirm.is_none()
+            && (!self.task.engaged || self.task.finished.is_some());
+        let command = match command {
+            Some(c) => c,
+            None if idle && store.find(words.trim()).ok().flatten().is_some() => Command::Run(words.trim().to_string()),
+            None => return Some(words),
+        };
+        match command {
+            Command::List => {
+                match store.list() {
+                    Ok(all) if all.is_empty() => self.workflow_notice("还没有保存的流程", "No saved workflows"),
+                    Ok(all) => {
+                        let names = all.iter().map(|w| w.name.as_str()).collect::<Vec<_>>().join("、");
+                        self.workflow_notice(&format!("已保存：{names}"), &format!("Saved: {names}"));
+                    }
+                    Err(e) => self.workflow_error(e),
+                }
+            }
+            Command::Forget(name) => match memory.forget_workflow(&name) {
+                Ok(true) => {
+                    if self.task.workflow.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(&name)) {
+                        self.task.workflow = None;
+                    }
+                    self.workflow_notice("已忘记该流程", "Workflow forgotten");
+                }
+                Ok(false) => self.workflow_notice("没有这个流程", "Workflow not found"),
+                Err(e) => self.workflow_error(e),
+            },
+            Command::Run(name) => {
+                if !idle {
+                    self.workflow_notice("请先完成或停止当前任务", "Finish or stop the current task first");
+                    return None;
+                }
+                match store.find(&name) {
+                    Ok(Some(w)) => {
+                        self.stop_task("saved workflow");
+                        self.task.workflow = Some(w.name.clone());
+                        self.workflow_notice("已载入流程，按当前画面重新核验", "Workflow loaded; checking the current screen");
+                        return Some(format!("{}: {}", self.cfg.lang().pick("使用已保存流程", "Use the saved workflow"), w.name));
+                    }
+                    Ok(None) => self.workflow_notice("没有这个流程", "Workflow not found"),
+                    Err(e) => self.workflow_error(e),
+                }
+            }
+            Command::Save(name) => {
+                if self.practice || !self.opts.execute || self.opts.sim.is_some() || !idle {
+                    self.workflow_notice("只能保存已完成的真实操作，不能保存预演或正在执行的任务", "Only completed real tasks can be saved, not rehearsals or active tasks");
+                    return None;
+                }
+                let t = if self.task.finished.is_some() {
+                    Some(&self.task)
+                } else {
+                    self.past.back().filter(|p| p.ending == FINISHED).map(|p| &p.task)
+                };
+                let Some(t) = t.filter(|t| t.finished.is_some()) else {
+                    self.workflow_notice("没有已完成的任务可保存", "No completed task to save");
+                    return None;
+                };
+                let alias = name.or_else(|| t.called.clone()).or_else(|| t.was.clone());
+                let Some(alias) = alias else {
+                    self.workflow_notice("请用“记住流程：名称”给它命名", "Use /learn NAME to name this workflow");
+                    return None;
+                };
+                let mut learned = Vec::new();
+                // Only the current completed task (not prior tasks in the same
+                // conversation), and never incomplete or manually modified traces.
+                let steps = t.steps.get(t.recorded.1..).unwrap_or_default();
+                if steps.iter().any(|s| s.theirs.is_some() || s.result.contains("target area had changed") || matches!(s.came, Came::Begun | Came::Not) && s.acts.iter().any(Action::by_hand)) {
+                    self.workflow_notice("本次任务含手动干预或失败的操作，不能可靠地保存流程", "This task had manual intervention or a failed action; workflow not saved");
+                    return None;
+                }
+                for s in steps.iter().filter(|s| !s.mark && s.came == Came::Done) {
+                    for a in &s.acts {
+                        let step = match a {
+                            Action::Click { .. } | Action::DoubleClick { .. } | Action::RightClick { .. } => Learned::action(&a.name(), s.what.as_deref()),
+                            Action::OpenApp { name } => Learned::action("open_app", Some(name)),
+                            Action::Hotkey { keys } => Learned::action("hotkey", Some(keys)),
+                            Action::Type { .. } => Learned::action("type_text", None),
+                            Action::Scroll { down, .. } => Learned::action("scroll", Some(if *down { "down" } else { "up" })),
+                            Action::Pause { .. } | Action::Wait { .. } => continue,
+                            other if !other.by_hand() => continue,
+                            _ => None,
+                        };
+                        let Some(step) = step else {
+                            self.workflow_notice("存在无法安全命名的操作目标，流程未保存", "A target could not be safely named; workflow not saved");
+                            return None;
+                        };
+                        learned.push(step);
+                    }
+                }
+                match Workflow::new(&alias, learned).and_then(|w| store.save(w)) {
+                    Ok(()) => {
+                        self.log.ev("workflow_saved", json!({}));
+                        self.workflow_notice("流程已保存在本机，下次直接说流程名称即可使用", "Workflow saved locally; use its name next time");
+                    }
+                    Err(e) => self.workflow_error(e),
+                }
+            }
+        }
+        None
+    }
+
+    fn workflow_notice(&self, zh: &str, en: &str) {
+        let note = self.cfg.lang().pick(zh, en);
+        say!("◆ {note}");
+        ui::note(note);
+    }
+
+    fn workflow_error(&self, error: anyhow::Error) {
+        let note = format!("{error:#}");
+        self.workflow_notice(&note, &note);
+    }
+
+    /// Only the selected workflow for this task. Read at use time so edits or
+    /// deletion take effect, and include once on a stateful model connection.
+    pub(super) fn workflow_hint(&self) -> String {
+        self.task.workflow.as_ref()
+            .and_then(|name| self.kept.memory.as_ref()?.workflows().find(name).ok().flatten())
+            .map_or_else(String::new, |w| w.prompt())
     }
 
     // ---- what the user wants from now on ----

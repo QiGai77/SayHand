@@ -382,3 +382,52 @@ async fn a_task_that_is_over_is_written_down_and_can_be_looked_up() {
     r.a.look_up_what_is_kept();
     assert!(r.a.past.is_empty() && r.a.records_text().is_empty() && !r.a.earlier().contains("第二家"));
 }
+
+/// A local command learns a completed task, never dispatches input itself,
+/// and a later use gives the model only fresh-screen navigation advice.
+#[tokio::test]
+async fn workflow_commands_save_recall_and_forget_without_replaying() {
+    let mut r = rig("workflow-commands");
+    let m = with_memory(&mut r);
+    r.a.opts.execute = true;
+    r.a.opts.sim = None;
+    r.a.practice = false;
+    r.a.task.engaged = true;
+    r.a.task.finished = Some(Instant::now());
+    let mut click = Step::plain(1, "click(250, 300)", "click", Came::Done, DONE);
+    click.acts = vec![Action::Click { x: 250, y: 300 }];
+    click.what = Some("File menu".into());
+    let mut typed = Step::plain(2, "type_text(private)", "type", Came::Done, DONE);
+    typed.acts = vec![Action::Type { text: "private typed value".into() }];
+    r.a.task.steps = vec![click, typed];
+    assert_eq!(r.a.workflow_words("/learn Open a document".into()), None);
+    let workflow = m.workflows().find("Open a document").unwrap().unwrap();
+    assert_eq!(workflow.steps.len(), 2);
+    let saved = serde_json::to_string(&workflow).unwrap();
+    assert!(!saved.contains("250") && !saved.contains("private typed value"));
+    let request = r.a.workflow_words("/workflow Open a document".into()).unwrap();
+    assert!(request.contains("Open a document"));
+    let hint = r.a.workflow_hint();
+    assert!(hint.contains("File menu") && hint.contains("CURRENT user"));
+    assert!(!hint.contains("250") && !hint.contains("private typed value"));
+    assert!(r.jobs.try_recv().is_err(), "do not replay or queue old input");
+    assert!(m.forget_workflow("Open a document").unwrap());
+    assert!(r.a.workflow_hint().is_empty());
+}
+
+#[tokio::test]
+async fn workflow_memory_rejects_rehearsal_and_incomplete_tasks() {
+    let mut r = rig("workflow-rehearsal");
+    let m = with_memory(&mut r);
+    r.a.opts.execute = false;
+    r.a.practice = true;
+    r.a.task.finished = Some(Instant::now());
+    assert_eq!(r.a.workflow_words("/learn Test".into()), None);
+    assert!(m.workflows().list().unwrap().is_empty());
+    r.a.opts.execute = true;
+    r.a.practice = false;
+    r.a.task.finished = None;
+    r.a.task.engaged = true;
+    assert_eq!(r.a.workflow_words("/learn Test".into()), None);
+    assert!(m.workflows().list().unwrap().is_empty());
+}

@@ -408,6 +408,8 @@ impl Step {
 
 struct Task {
     id: u64,
+    /// The user explicitly selected this local workflow for this task.
+    workflow: Option<String>,
     heard: String,
     steps: Vec<Step>,
     /// Last speech or finished step.
@@ -523,6 +525,7 @@ impl Task {
         let now = Instant::now();
         Self {
             id,
+            workflow: None,
             heard: String::new(),
             steps: vec![],
             touched: now,
@@ -1409,6 +1412,7 @@ impl Agent {
             }
         }
         self.drop_work();
+        crate::vision::clear_screen_encoding();
         self.kept.leaves();
         let task = std::mem::replace(&mut self.task, Task::new(0, false));
         if task.engaged {
@@ -1544,6 +1548,7 @@ impl Agent {
     /// The model gives what is wanted now a name. If that is not the one it had, the task that stood by is over for good, and this is another.
     fn goes_on_as(&mut self, name: &str) {
         if self.task.called.as_deref() != Some(name) {
+            if self.task.finished.is_some() { self.task.workflow = None; }
             self.log.ev("another_task", json!({}));
             self.put_on_record(&self.task, self.task.over, FINISHED);
             (self.task.recorded, self.task.begun, self.task.answers) = (self.task.over, Some((Instant::now(), self.ledger.model())), 0);
@@ -1783,6 +1788,7 @@ impl Agent {
     }
 
     fn close_session(&mut self, why: &str) {
+        crate::vision::clear_screen_encoding();
         self.quiet = false;
         if self.session.take().is_some() {
             self.talks.clear();
@@ -2111,6 +2117,9 @@ impl Agent {
             }
             None => self.preferences_text() + &self.task.prompt(&layout, &self.ink.watch.seen()) + &self.earlier() + &self.records_text() + &self.pages.list(&frame, 0),
         };
+        if !looks && self.head.as_ref().is_none_or(|h| h.known.task != self.task.id) {
+            text += &self.workflow_hint();
+        }
         text += &self.marks_text(&frame, size);
         let cross = self.doubtful(&frame).filter(|_| !looks);
         if cross.is_some() {
