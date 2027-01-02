@@ -158,12 +158,34 @@ input::-ms-reveal{display:none}
 .provider-search input{min-width:0;flex:1;height:38px;background:none;border:0;padding:0 9px;user-select:text;cursor:text}
 .provider-search:focus-within{border-color:#b8bac2;box-shadow:0 0 0 2px #e9eaed}.provider-search input:focus-visible{outline:none}
 .provider-filters{display:flex;gap:2px;flex:none;margin:0 0 11px;padding:3px;background:#f0f0f2;border-radius:9px}.provider-filters button{flex:1;text-align:center;min-height:30px;border-radius:7px;font-size:13px;color:var(--sub);white-space:nowrap}.provider-filters button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px #00000012;color:var(--ink);font-weight:600}
-.provider-grid{display:flex;flex-direction:column;min-height:90px;overflow:auto;scrollbar-width:thin;scrollbar-color:#d5d7dc transparent;padding:1px 3px;margin:0 -3px;flex:1 1 auto}
-.provider-tile{width:100%;min-height:60px;flex:none;padding:10px 9px;display:flex;align-items:center;gap:12px;min-width:0;border-bottom:1px solid #ededf0;transition:background .15s}
-.provider-tile:last-child{border-bottom:0}.provider-tile:hover{background:#f5f5f7;border-radius:10px}
-.provider-tile .provider-mark{width:34px;height:34px}.provider-tile .provider-mark img{width:28px;height:28px}
-.provider-tile .provider-copy{gap:3px}.provider-tile b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.provider-tile small{font-size:12px}
-.provider-tile .provider-chevron{color:#9a9da5;flex:none;display:grid;place-items:center}
+/* Honeycomb directory: the buttons themselves stay semantic, with a stable
+   staggered hit area. Animation never shifts the actual selection targets. */
+main.provider-catalog{padding-left:26px;padding-right:26px}
+.provider-catalog>header{margin-left:0;margin-right:0}
+.provider-catalog .note1{font-size:13px}
+.provider-grid{min-height:90px;overflow:auto;scrollbar-width:thin;scrollbar-color:#caced7 transparent;flex:1 1 auto;margin:0 -4px;padding:1px 4px 14px;container-type:inline-size;scroll-padding-block:12px;background:radial-gradient(ellipse at 50% 32%,#eef2f8 0%,#fafbfc 45%,#fff 77%);border-radius:20px}
+.honeycomb{--cell:min(112px,calc((100cqw - 20px)/3));--gap:6px;--overlap:calc(var(--cell)*.225);padding:8px 3px 5px;display:flex;flex-direction:column;align-items:center}
+.honey-row{display:flex;gap:var(--gap);justify-content:center;align-items:center;width:100%;flex:none}
+.honey-row+.honey-row{margin-top:calc(-1 * var(--overlap))}
+.provider-tile{position:relative;isolation:isolate;flex:none;width:var(--cell);aspect-ratio:112/124;display:grid;place-items:center;text-align:center;min-width:0;cursor:pointer;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);-webkit-tap-highlight-color:transparent}
+.honey-shape{position:absolute;inset:0;z-index:-1;pointer-events:none}.honey-cell{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible;z-index:-1;transition:transform .22s var(--out)}
+.honey-cell .hex-surface{fill:var(--hex-fill,#fbfcfe);stroke:#d4dbe6;stroke-width:1.15;transition:stroke .2s,fill .2s}
+.honey-cell .hex-light{stroke:#fff;fill:none;stroke-width:1.4;opacity:.9}
+.provider-tile:hover .hex-surface,.provider-tile:focus-visible .hex-surface{fill:#eef4ff;stroke:#7096cf;stroke-width:1.7}
+.provider-tile:hover .honey-cell,.provider-tile:focus-visible .honey-cell{transform:scale(.975)}
+.provider-tile:focus-visible{outline:none}
+.provider-tile:focus-visible .hex-surface{stroke:#2f568c;stroke-width:2.5}
+.provider-tile:active .honey-cell{transform:scale(.94)}
+.honey-content{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;min-width:0;pointer-events:none;transition:transform .2s var(--out)}
+.provider-tile .provider-mark{width:37px;height:37px}.provider-tile .provider-mark img{width:31px;height:31px;object-fit:contain}
+.provider-tile .provider-copy{flex:none;width:88%;gap:2px;align-items:center;justify-content:center}
+.provider-tile b{font-size:12px;max-width:100%;line-height:1.15;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#242631}
+.provider-tile small{font-size:10px;line-height:1.1;color:#777e8a;max-width:100%}
+.provider-tile:hover .honey-content,.provider-tile:focus-visible .honey-content{transform:translateY(-2px) scale(1.025)}
+.honey-entry{animation:honey-arrive .36s var(--out) backwards;animation-delay:var(--delay)}
+@keyframes honey-arrive{from{opacity:0;transform:translateY(7px) scale(.93)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media (max-width:390px){main.provider-catalog{padding-left:18px;padding-right:18px}.provider-tile .provider-mark{width:32px;height:32px}.provider-tile .provider-mark img{width:27px;height:27px}.provider-tile b{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.honey-entry{animation:none}.honey-cell,.honey-content,.honey-cell .hex-surface{transition:none}}
 .provider-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;margin-top:6px;flex:none;border-top:1px solid var(--line);font-size:12px;color:var(--sub)}
 .provider-bottom .go{width:auto;min-height:40px;padding:0 14px;font-size:13px;border-radius:10px}
 .provider-banner{display:flex;align-items:center;gap:12px;margin-top:15px;padding:12px;background:#f6f6f8;border:1px solid #e8e8ec;border-radius:12px;flex:none}
@@ -612,19 +634,41 @@ const markFor = p => {
     src ? el("img", {src,alt:"",draggable:"false",decoding:"async"}) : el("span",{class:"provider-generic",html:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7.5h.01M7 17h.01M11 7.5h6M11 17h6" stroke-linecap="round"/></svg>'}));
 };
 const browseProviders = () => move({ page:"catalog", catalogBack:view.page, catalogQuery:"", catalogGroup:"all" });
+// Brand labels stay compact in the cells; title and accessible label preserve
+// the full provider names and protocol. Never identify user endpoints by name.
+const HONEY_NAMES = {
+  openai:["OpenAI","OpenAI"],claude:["Claude","Claude"],gemini:["Gemini","Gemini"],
+  kimi:["Kimi","Kimi"],zhipu:["智谱 GLM","GLM"],zai:["Z.AI","Z.AI"],
+  "qwen-cn":["百炼 北京","Qwen CN"],"qwen-sg":["百炼 新加坡","Qwen SG"],
+  ark:["火山方舟","Volcengine"],siliconflow:["硅基流动","SiliconFlow"],
+  nvidia:["NVIDIA","NVIDIA"]
+};
+const honeyName=p=>Object.hasOwn(HONEY_NAMES,p.id)?HONEY_NAMES[p.id][state.lang==="zh"?0:1]:presetName(p);
+const hexSurface=i=>'<svg class="honey-cell" viewBox="0 0 112 124" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="hex-'+i+'" x1="0" y1="0" x2="0.55" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff"/><stop offset=".56" stop-color="#f9fbfd"/><stop offset="1" stop-color="#edf1f6"/></linearGradient></defs><path class="hex-surface" style="--hex-fill:url(#hex-'+i+')" d="M50 5Q56 1 62 5L103 29Q108 32 108 38V86Q108 92 103 95L62 119Q56 123 50 119L9 95Q4 92 4 86V38Q4 32 9 29Z"/><path class="hex-light" d="M11 30L51 7Q56 4 61 7L101 30" stroke-linecap="round"/></svg>';
+
 function providerCatalog() {
   const all = (state.provider_presets || []).filter(p => !!p[view.side]);
-  const list = el("div", { class:"provider-grid many", id:"provider-list", role:"group", "aria-label":pw("catalog") });
+  const list = el("div", { class:"provider-grid", id:"provider-list", role:"group", "aria-label":pw("catalog") });
   const count = el("span", { id:"provider-count", role:"status" });
   const filter = el("div", { class:"provider-filters", role:"group", "aria-label":pw("catalog") });
   const render = () => {
     const q = bare(view.catalogQuery || ""), group = view.catalogGroup || "all";
-    const matches = all.filter(p => (group === "all" || p.group === group) && (!q || [p.zh,p.en,p.id,p[view.side],pw(p.group)].some(x=>bare(x).includes(q))));
+    const matches = all.filter(p => (group === "all" || p.group === group) && (!q || [p.zh,p.en,p.id,p[view.side],honeyName(p),pw(p.group)].some(x=>bare(x).includes(q))));
     count.textContent = pw("matching")(matches.length);
     for(const b of filter.children) b.setAttribute("aria-pressed",String(b.dataset.group===group));
-    list.replaceChildren(...matches.map(p => el("button",{class:"provider-tile",id:"preset-"+p.id,onclick:()=>move({page:"service",id:"",up:"catalog",preset:p.id,form:{url:p[view.side],name:presetName(p),key:"",model:""}})},
-      markFor(p),el("span",{class:"provider-copy"},el("b",{title:presetName(p)},presetName(p)),el("small",{},view.side==="hear"?pw("roleSpeech"):p.protocol)),el("span",{class:"provider-chevron","aria-hidden":"true"},icon("more")))),
-      ...(!matches.length?[el("p",{class:"provider-inline-empty",style:"grid-column:1/-1",role:"status"},pw("noMatch"))]:[]));
+    const tile=(p,i)=>{
+      const protocol=view.side==="hear"?pw("roleSpeech"):p.protocol;
+      return el("button",{class:"provider-tile",id:"preset-"+p.id,title:presetName(p),"aria-label":presetName(p)+" — "+protocol,onclick:()=>move({page:"service",id:"",up:"catalog",preset:p.id,form:{url:p[view.side],name:presetName(p),key:"",model:""}})},
+        el("span",{class:"honey-shape",html:hexSurface(i)}),el("span",{class:"honey-content honey-entry",style:"--delay:"+Math.min(i*24,192)+"ms"},markFor(p),
+          el("span",{class:"provider-copy"},el("b",{},honeyName(p)),el("small",{},protocol))));
+    };
+    const rows=[];
+    for(let i=0,row=0;i<matches.length;row++){
+      const n=row%2===0?3:2;
+      rows.push(el("div",{class:"honey-row"},matches.slice(i,i+n).map((p,j)=>tile(p,i+j))));
+      i+=n;
+    }
+    list.replaceChildren(matches.length?el("div",{class:"honeycomb"},rows):el("p",{class:"provider-inline-empty",role:"status"},pw("noMatch")));
     list.scrollTop=0;
   };
   for(const group of ["all","official","gateway","local"]) filter.append(el("button",{type:"button","data-group":group,id:"filter-"+group,onclick:()=>{view.catalogGroup=group;render();}},pw(group)));

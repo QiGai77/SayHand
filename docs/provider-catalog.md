@@ -13,4 +13,14 @@ The catalog design takes inspiration from [DeskDive](https://github.com/lymvista
 - Settings UI flow: verify catalog filtering, search, empty state, template selection, no network on selection, fetch and model selection, probe then use, origin changes clearing typed credentials, documentation link allowlist, and saved provider switching.
 - Live third-party services require their own authorized key and a compatible vision/tool-calling or transcription model. No paid API is called by browsing the catalog. A successful local fixture test is not evidence every cloud provider works.
 
-Brand marks are bundled as offline SVGs with attribution in [provider-logos.md](third-party/provider-logos.md). The compact list and saved-provider row use the original marks, not generated avatars; unknown user-defined endpoints use a neutral server symbol.
+Brand marks are bundled as offline SVGs with attribution in [provider-logos.md](third-party/provider-logos.md). The staggered honeycomb and saved-provider row use the original marks, not generated avatars; unknown user-defined endpoints use a neutral server symbol.
+
+## Settings screenshots
+
+Actual embedded HTML rendered during isolated UI tests with synthetic WebView state. The 3/2 staggered honeycomb reflows after search or filter; each cell is a real keyboard-accessible button. Hover and focus styles illuminate the relevant cell, with an entry animation respecting reduced motion.
+
+| All providers | Hover | Local providers |
+| --- | --- | --- |
+| ![All](images/provider-honeycomb.png) | ![Hover](images/provider-honeycomb-hover.png) | ![Local](images/provider-honeycomb-local.png) |
+
+![Configuration](images/provider-setup.png)
