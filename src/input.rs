@@ -192,6 +192,17 @@ pub struct RealInput {
     buttons: Vec<Button>,
 }
 
+/// A refused up must stay available to release_but and Drop for another attempt.
+pub(crate) fn track<T: PartialEq>(held: &mut Vec<T>, item: T, down: bool, sent: bool) -> bool {
+    if sent {
+        held.retain(|h| h != &item);
+        if down {
+            held.push(item);
+        }
+    }
+    sent
+}
+
 fn send(inputs: &[INPUT]) -> bool {
     unsafe { SendInput(inputs, size_of::<INPUT>() as i32) == inputs.len() as u32 }
 }
@@ -253,10 +264,6 @@ impl InputSink for RealInput {
     }
 
     fn button(&mut self, b: Button, down: bool) -> bool {
-        self.buttons.retain(|&h| h != b);
-        if down {
-            self.buttons.push(b);
-        }
         let f = match (b, down) {
             (Button::Left, true) => MOUSEEVENTF_LEFTDOWN,
             (Button::Left, false) => MOUSEEVENTF_LEFTUP,
@@ -265,15 +272,11 @@ impl InputSink for RealInput {
             (Button::Middle, true) => MOUSEEVENTF_MIDDLEDOWN,
             (Button::Middle, false) => MOUSEEVENTF_MIDDLEUP,
         };
-        mouse(f, 0, 0, 0)
+        track(&mut self.buttons, b, down, mouse(f, 0, 0, 0))
     }
 
     fn key(&mut self, vk: u16, down: bool) -> bool {
-        self.held.retain(|&h| h != vk);
-        if down {
-            self.held.push(vk);
-        }
-        send(&[pressed(vk, down, 0)])
+        track(&mut self.held, vk, down, send(&[pressed(vk, down, 0)]))
     }
 
     fn unicode(&mut self, unit: u16) -> bool {
@@ -377,6 +380,19 @@ impl InputSink for DryInput {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_accepted_events_change_what_needs_releasing() {
+        let mut held = vec![];
+        assert!(!track(&mut held, CTRL, true, false));
+        assert!(held.is_empty());
+        assert!(track(&mut held, CTRL, true, true));
+        assert!(track(&mut held, CTRL, true, true));
+        assert!(!track(&mut held, CTRL, false, false));
+        assert_eq!(held, [CTRL]);
+        assert!(track(&mut held, CTRL, false, true));
+        assert!(held.is_empty());
+    }
 
     #[test]
     fn elevation_of_known_processes() {

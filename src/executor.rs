@@ -480,7 +480,7 @@ impl Executor {
                     let acted = self.last_press;
                     match kind {
                         Kind::Aborted { .. } => self.drop_everything(BROKEN_OFF, &on),
-                        Kind::Failed(TAKEN_BACK) => self.let_go(),
+                        Kind::Failed(TAKEN_BACK) => { self.let_go(); }
                         _ => {}
                     }
                     on(Outcome { step, kind, hurried: self.hurried, rested: self.rested, drifted: self.drifted, notes: std::mem::take(&mut self.notes), started, acted });
@@ -498,17 +498,26 @@ impl Executor {
     }
 
     /// The button first: what is dragged with ctrl held is copied only if ctrl is still down then.
-    fn let_go(&mut self) {
+    fn let_go(&mut self) -> bool {
+        let mut sent = true;
         if let Some(b) = self.grip.button.take() {
-            self.body.button(b, false);
+            sent = self.body.button(b, false);
+            if !sent {
+                // Retry before moving the pointer back, while modifiers are still down.
+                self.free();
+            }
             nap(STAY);
             self.give_back();
         }
         for k in std::mem::take(&mut self.grip.keys).into_iter().rev() {
-            self.body.key(k, false);
+            sent &= self.body.key(k, false);
+        }
+        if !sent {
+            self.free();
         }
         self.grip.repeats = None;
         self.lease.hold_keys(false);
+        sent
     }
 
     fn drop_everything(&mut self, why: Why, on: &impl Fn(Outcome)) {
@@ -1227,7 +1236,7 @@ impl Executor {
                     self.grip.drew = self.speed == Speed::Fast && self.grip.moves > 1;
                 }
                 self.last_press = Instant::now();
-                self.let_go();
+                Self::sent(self.let_go())?;
             }
             Action::OpenApp { .. } | Action::Pause { .. } | Action::Wait { .. } | Action::ClickText { .. } => unreachable!("taken apart above"),
             _ => unreachable!("pointer steps return above, everything else is handled by the agent"),
@@ -1332,6 +1341,7 @@ mod tests {
         events: Mutex<Vec<String>>,
         fg: AtomicU64,
         refuse: AtomicBool,
+        refuse_next: AtomicBool,
         start: AtomicBool,
         /// Only the desktop or the taskbar is in front.
         empty: AtomicBool,
@@ -1356,7 +1366,7 @@ mod tests {
     impl FakeBody {
         fn log(&self, e: String) -> bool {
             self.s.events.lock().unwrap().push(e);
-            !self.s.refuse.load(Ordering::Relaxed)
+            !self.s.refuse.load(Ordering::Relaxed) && !self.s.refuse_next.swap(false, Ordering::Relaxed)
         }
     }
 
@@ -1373,12 +1383,12 @@ mod tests {
             if let Some(f) = self.s.meanwhile.lock().unwrap().take() {
                 f();
             }
-            if down { self.buttons.push(b) } else { self.buttons.retain(|&h| h != b) }
-            self.log(format!("{b:?} {}", if down { "down" } else { "up" }))
+            let sent = self.log(format!("{b:?} {}", if down { "down" } else { "up" }));
+            crate::input::track(&mut self.buttons, b, down, sent)
         }
         fn key(&mut self, vk: u16, down: bool) -> bool {
-            if down { self.held.push(vk) } else { self.held.retain(|&k| k != vk) }
-            self.log(format!("key {vk:#x} {down}"))
+            let sent = self.log(format!("key {vk:#x} {down}"));
+            crate::input::track(&mut self.held, vk, down, sent)
         }
         fn unicode(&mut self, u: u16) -> bool {
             self.log(format!("u{u:x}"))
@@ -1405,11 +1415,11 @@ mod tests {
             self.out_of_reach() && x < self.s.admin_right.load(Ordering::Relaxed)
         }
         fn release_but(&mut self, keys: &[u16], button: Option<Button>) {
-            for k in std::mem::take(&mut self.held) {
-                if keys.contains(&k) { self.held.push(k) } else { self.log(format!("key {k:#x} false")); }
+            for k in self.held.clone().into_iter().rev().filter(|k| !keys.contains(k)) {
+                self.key(k, false);
             }
-            for b in std::mem::take(&mut self.buttons) {
-                if button == Some(b) { self.buttons.push(b) } else { self.log(format!("{b:?} up")); }
+            for b in self.buttons.clone().into_iter().filter(|b| button != Some(*b)) {
+                self.button(b, false);
             }
         }
     }
@@ -1693,6 +1703,19 @@ mod tests {
         let e = std::mem::take(&mut *s.events.lock().unwrap());
         let e = buttons_and_keys(&e);
         assert_eq!(e[e.len() - 2..], ["Left up", "key 0x57 false"], "{e:?}");
+    }
+
+    #[test]
+    fn refused_release_is_reported_for_keys_and_buttons() {
+        for what in ["ctrl", "mouse_left"] {
+            let r = rig(Speed::Fast);
+            assert_eq!(r.go(to(100, 100)), FINE);
+            assert_eq!(r.go(hold(what)), FINE);
+            r.s.refuse_next.store(true, Ordering::Relaxed);
+            assert_eq!(r.go(Action::Release), Kind::Failed(REFUSED), "{what}");
+            let up = if what == "ctrl" { "key 0x11 false" } else { "Left up" };
+            assert_eq!(r.events().iter().filter(|e| e.as_str() == up).count(), 2, "{what}");
+        }
     }
 
     #[test]
@@ -2191,7 +2214,7 @@ mod tests {
         let r = rig(Speed::Fast);
         r.s.refuse.store(true, Ordering::Relaxed);
         assert_eq!(r.go(Action::Click { x: 400, y: 300 }), Kind::Failed(REFUSED));
-        assert_eq!(r.events(), ["to 400,300", "Left down", "Left up", "to 30,40"]);
+        assert_eq!(r.events(), ["to 400,300", "Left down", "to 30,40"]);
         // the user clicks while we scroll
         let r = rig(Speed::Fast);
         r.tx.send(Job::Do { gen_: 1, step: 0, action: Action::Scroll { x: 9, y: 9, down: true, notches: 30 }, basis: r.basis.clone(), follows: false, look: None }).unwrap();
@@ -2584,7 +2607,7 @@ mod tests {
         assert!(r.events().is_empty());
         r.s.refuse.store(true, Ordering::Relaxed);
         assert!(matches!(r.go(Action::Hotkey { keys: "ctrl+s".into() }), Kind::Failed(_)));
-        assert_eq!(r.events().last().unwrap(), "key 0x11 false", "nothing stays pressed after a refusal");
+        assert_eq!(r.events().last().unwrap(), "key 0x11 true", "no release for a refused press");
     }
 
     #[test]
