@@ -553,6 +553,12 @@ impl Window {
                 let _ = unsafe { SetForegroundWindow(self.hwnd) };
                 self.focus();
             }
+            "catalog-layout" => {
+                if let Err(e) = self.app.accounts().set("catalog-layout", s("value")) {
+                    complain(&format!("{e:#}"));
+                    self.state();
+                }
+            }
             "set" => {
                 match self.app.accounts().set(s("id"), s("value")) {
                     Ok(()) => {

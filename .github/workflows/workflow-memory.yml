@@ -46,6 +46,8 @@ jobs:
         run: cargo +stable test --locked --bin sayhand operation_profiles
       - name: Original two pointer settings
         run: cargo +stable test --locked --bin sayhand fast_modes_ui
+      - name: Provider catalog layout preference persistence
+        run: cargo +stable test --locked --bin sayhand catalog_layout_is_saved_and_validated
       - name: Provider templates and wire security
         run: cargo +stable test --locked --bin sayhand provider_presets
       - name: Live model list protocol fixture tests

@@ -6,6 +6,10 @@ Data is bundled in `defaults/provider-presets.json`. The supported operation pro
 
 The catalog design takes inspiration from [DeskDive](https://github.com/lymvista/DeskDive) provider presets and role-based model configuration. No source code copied; each entry includes the provider's documentation link. Qwen Beijing/Singapore retain documented compatible legacy hosts; current workspace-specific hosts can be entered in the address field and keys must match the region. The local entries use loopback addresses and require the user to start an appropriate model server. A local endpoint may itself proxy to the cloud.
 
+## Directory view preference
+
+Use the two view icons next to the catalog heading to switch between the compact list (default) and interactive glass honeycomb. Search, current category and model role remain unchanged. The preference is saved in the local `[app] catalog_layout` setting and restored when reopening the directory; changing it makes no model/API call. Both layouts use the same provider data, SVG marks and connection flow.
+
 ## Local gateway: Magpie
 
 Choose Magpie from the Local category. The preset uses the official documented `http://127.0.0.1:3425/v1/chat/completions` endpoint, with an editable port. The existing model-list client reads `GET /v1/models` and retains provider/model IDs and routing groups verbatim (for example, a user-defined `group/fast`). The existing vision/tool probe must succeed before Use saves the service. On loopback the API key is optional; the nonsecret label `magpie-sayhand` can be entered voluntarily for Magpie usage attribution. No Magpie configuration files or routing groups are modified. No detection or network request runs on catalog browse.
@@ -24,6 +28,10 @@ Brand marks are bundled as offline SVGs with attribution in [provider-logos.md](
 ## Settings screenshots
 
 Actual embedded HTML rendered during isolated UI tests with synthetic WebView state. The 3/2 staggered honeycomb reflows after search or filter; each cell is a real keyboard-accessible button. Cursor proximity magnifies the closest glass lens and nearby lenses, with pointer-following highlights and staggered entry motion. Hit rectangles remain fixed; keyboard and reduced-motion modes remain usable. The animation below is recorded from real UI interactions using the isolated fixture, not a concept render.
+
+| Default list | Glass honeycomb |
+| --- | --- |
+| ![List](images/provider-list.png) | ![Honeycomb](images/provider-honeycomb.png) |
 
 ![Live glass lens interaction](images/provider-glass-motion.gif)
 

@@ -13,7 +13,7 @@ const fixtureHTML=path.join(out,'settings-fixture.html');
 const transparent='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
 fs.writeFileSync(fixtureHTML,fs.readFileSync(root+'/assets/settings.html','utf8').replace(/\{\{(ball|light|pen)\}\}/g,transparent));
 const presets=JSON.parse(fs.readFileSync(root+'/defaults/provider-presets.json','utf8'));
-const base={lang:'zh',work:'api',hear:'api',first:false,page:'work',acc:{api:{tail:'0000'},deepseek:null,plan:null},services:[],service:{work:'',hear:''},rows:[
+const base={catalog_layout:'list',lang:'zh',work:'api',hear:'api',first:false,page:'work',acc:{api:{tail:'0000'},deepseek:null,plan:null},services:[],service:{work:'',hear:''},rows:[
 {id:'speed',name:'speed',value:'fast',why:'',options:[['normal','normal'],['fast','quick']]},
 {id:'pointer',name:'pointer',value:'fast',options:[['slow','slow'],['fast','fast']]},
 {id:'ear',name:'ear',value:'letters',options:[['live','live'],['letters','letters']]},
@@ -36,6 +36,7 @@ talk:{mode:'key',name:'F8',key:'f8',mic:'',mics:['Fixture']},prefs:{lines:[],mos
    if(!window.chrome) Object.defineProperty(window,'chrome',{value:c});
    Object.defineProperty(c,'webview',{value:{addEventListener:(t,f)=>{if(t==='message')handlers.push(f)},postMessage:m=>{
      messages.push(JSON.parse(JSON.stringify(m)));
+     if(m.do==='catalog-layout')fixture.catalog_layout=m.value;
      if(m.do==='ready')emit({say:'state',state:fixture});
      if(m.do==='models')emit({say:'models',n:m.n,names:m.url.includes(':3425/')?[['group/fast',''],['openai/gpt-vision','']]:[['fixture-vision-a',''],['fixture-vision-b','']]});
      if(m.do==='test')emit({say:'tested',ok:true,text:'模拟测试通过（仅测试 UI 桥接）',bad:''});
@@ -49,6 +50,25 @@ talk:{mode:'key',name:'F8',key:'f8',mic:'',mics:['Fixture']},prefs:{lines:[],mos
  await page.goto(pathToFileURL(fixtureHTML).href,{waitUntil:'domcontentloaded'});
  await page.locator('#tab-custom').click(); await page.locator('#add').click();
  await page.locator('#provider-list').waitFor();
+ assert.equal(await page.locator('#catalog-layout-list').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('.provider-list-row').count(),presets.length);
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('.provider-list-row img')).every(img=>img.complete && img.naturalWidth>0));
+ await page.screenshot({path:path.join(out,'sayhand-catalog-list.png')});
+ await page.locator('#filter-local').click();assert.equal(await page.locator('.provider-list-row').count(),5);
+ await page.locator('#provider-search').fill('Magpie');assert.equal(await page.locator('.provider-list-row').count(),1);
+ await page.screenshot({path:path.join(out,'sayhand-catalog-list-local.png')});
+ await page.locator('#catalog-layout-honeycomb').click();
+ assert.equal(await page.locator('.provider-list-row').count(),0);
+ assert.equal(await page.locator('.provider-tile').count(),1);
+ assert.equal(await page.locator('#provider-search').inputValue(),'Magpie');
+ assert.equal(await page.locator('#filter-local').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('#catalog-layout-honeycomb').getAttribute('aria-pressed'),'true');
+ let layoutMessages=await page.evaluate(()=>window.fixtureMessages);
+ assert(layoutMessages.some(x=>x.do==='catalog-layout'&&x.value==='honeycomb'));
+ assert(!layoutMessages.some(x=>['models','test','use'].includes(x.do)));
+ await page.locator('#back').click();await page.locator('#add').click();
+ assert.equal(await page.locator('#catalog-layout-honeycomb').getAttribute('aria-pressed'),'true');
+
  assert.equal(await page.locator('.provider-tile').count(),presets.length);
  assert.equal(await page.locator('.provider-tile .provider-mark img').count(),presets.length);
  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.provider-tile .provider-mark img')).every(img=>img.complete && img.naturalWidth>0 && img.src.startsWith('data:image/svg+xml;base64,')));
@@ -151,6 +171,10 @@ talk:{mode:'key',name:'F8',key:'f8',mic:'',mics:['Fixture']},prefs:{lines:[],mos
  await page.evaluate(f=>{f.lang='en';window.testSend({say:'state',state:f});window.testSend({say:'go',page:'work'});},base);
  await page.locator('#tab-custom').click();await page.locator('#add').click();
  await page.getByRole('heading',{name:'Model providers'}).waitFor();
+ await page.locator('#catalog-layout-list').click();
+ assert.equal(await page.locator('.provider-list-row').count(),presets.length);
+ await page.screenshot({path:path.join(out,'sayhand-catalog-list-en.png')});
+ await page.locator('#catalog-layout-honeycomb').click();
  const smallFooter=await page.locator('#custom-endpoint').boundingBox();assert(smallFooter.y+smallFooter.height<=672 && smallFooter.x+smallFooter.width<=360);
  await page.screenshot({path:path.join(out,'sayhand-catalog-en-narrow.png')});
  await page.emulateMedia({reducedMotion:'no-preference'});
@@ -160,6 +184,6 @@ talk:{mode:'key',name:'F8',key:'f8',mic:'',mics:['Fixture']},prefs:{lines:[],mos
  const visibleWidth=await page.locator('.provider-grid').evaluate(n=>n.scrollWidth<=n.clientWidth+1);
  assert(visibleWidth,'no horizontal scroll at narrow width');
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
- console.log(JSON.stringify({status:'PASS',templates:presets.length,speech:presets.filter(p=>p.hear).length,network_requests:requests.length,page_errors:errors,artifacts:out,tests:['offline brand SVGs','staggered glass honeycomb','pointer proximity and stable targets','Magpie route ID selection','focus and hit targets','reduced motion','role catalog','filter','search','prefill','explicit fetch','model selection','test/use bridge','key origin clearing','allowlisted docs','footer within view']}));
+ console.log(JSON.stringify({status:'PASS',templates:presets.length,speech:presets.filter(p=>p.hear).length,network_requests:requests.length,page_errors:errors,artifacts:out,tests:['offline brand SVGs','list and honeycomb toggle with preserved filters','layout preference on re-entry','staggered glass honeycomb','pointer proximity and stable targets','Magpie route ID selection','focus and hit targets','reduced motion','role catalog','filter','search','prefill','explicit fetch','model selection','test/use bridge','key origin clearing','allowlisted docs','footer within view']}));
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});
