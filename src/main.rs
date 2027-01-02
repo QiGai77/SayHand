@@ -14,6 +14,7 @@ mod audio;
 mod auth;
 mod ball;
 mod bench;
+mod operation_skills;
 mod by_words;
 mod capture;
 mod carry;

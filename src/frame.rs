@@ -658,6 +658,12 @@ impl FrameStore {
     }
 
     pub fn push(&self, f: Frame) {
+        self.push_with_time(f, None);
+    }
+
+    // Production observes the completion clock after comparison; synthetic
+    // replays supply one clock for insertion and eviction.
+    fn push_with_time(&self, f: Frame, replay_at: Option<Instant>) {
         let old = self.latest();
         let moved = old.as_ref().map(|o| self.tile_diff(o, &f));
         let changed = match &moved {
@@ -669,7 +675,7 @@ impl FrameStore {
             let mask = self.ours.lock().unwrap().mask(o, &f);
             places = f.boxes(o, t.iter().enumerate().filter(|(_, n)| **n > 0).map(|(k, _)| k), mask.as_ref());
         }
-        let now = Instant::now();
+        let now = replay_at.unwrap_or_else(Instant::now);
         let mut i = self.inner.lock().unwrap();
         i.frame = Some(Arc::new(f));
         match moved {
@@ -947,15 +953,25 @@ pub mod tests {
     }
 
     /// The picture comes at this moment.
-    fn push_at(st: &FrameStore, f: Frame, at: Instant) {
-        let n = st.inner.lock().unwrap().history.len();
-        st.push(f);
-        // a picture like the last one is no motion
-        let mut i = st.inner.lock().unwrap();
-        if let Some(h) = i.history.get_mut(n) {
-            h.0 = at;
-            i.places[n].0 = at;
-        }
+    fn push_at(st: &FrameStore, mut f: Frame, at: Instant) {
+        f.at = at;
+        st.push_with_time(f, Some(at));
+    }
+
+    #[test]
+    fn a_replay_evicts_history_with_its_own_clock() {
+        let t0 = Instant::now();
+        let st = FrameStore::default();
+        push_at(&st, flat(64, 64, 50), t0);
+        push_at(&st, flat(64, 64, 100), t0 + Duration::from_millis(100));
+        let final_time = t0 + MEMORY + Duration::from_millis(250);
+        push_at(&st, flat(64, 64, 150), final_time);
+        let i = st.inner.lock().unwrap();
+        assert_eq!(i.history.len(), 1);
+        assert_eq!(i.places.len(), 1);
+        assert_eq!(i.history[0].0, final_time);
+        assert_eq!(i.places[0].0, final_time);
+        assert_eq!(i.frame.as_ref().unwrap().at, final_time);
     }
 
     /// A menu with a bar that runs along above it for a second, as thin as a line, close to four buttons.
@@ -976,7 +992,7 @@ pub mod tests {
                 }
                 f
             };
-            st.push(flat(2560, 1440, 240));
+            push_at(&st, flat(2560, 1440, 240), t0);
             let seen = st.latest().unwrap();
             for n in 1..=27 {
                 let now = t0 + ms(33) * n as u32;
@@ -1004,7 +1020,7 @@ pub mod tests {
                 }
                 f
             };
-            st.push(screen(0));
+            push_at(&st, screen(0), t0);
             let seen = st.latest().unwrap();
             for n in 1..=80 {
                 let now = t0 + ms(100) * n as u32;
@@ -1030,7 +1046,7 @@ pub mod tests {
             paint(&mut f, Rect { x0: 900, y0: 500, x1: 1100, y1: 560 }, 10 + n * 40);
             f
         };
-        st.push(screen(0));
+        push_at(&st, screen(0), t0);
         let seen = st.latest().unwrap();
         push_at(&st, screen(1), t0 + ms(1000));
         push_at(&st, screen(2), t0 + ms(5000));

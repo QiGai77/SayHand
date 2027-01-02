@@ -4022,9 +4022,10 @@ async fn operation_profiles_reach_the_model_once_per_stateful_context() {
     let s = texts(&first);
     assert!(s.contains("[Built-in UI playbook: Blender]") && s.contains("NOT verified as foreground"), "{s}");
     assert!(s.contains("Object Mode") && !s.contains("Edge.Cuts"), "{s}");
+    assert!(s.contains("[Active operation skills]") && s.contains("numpad1") && s.contains("Blender 建模指南"), "{s}");
     let next = tokio::time::timeout(Duration::from_secs(5), q.recv()).await.unwrap().unwrap();
     assert!(next["previous_response_id"].is_string(), "{next}");
-    assert!(!texts(&next).contains("[Built-in UI playbook:"), "{}", texts(&next));
+    assert!(!texts(&next).contains("[Built-in UI playbook:") && !texts(&next).contains("[Active operation skills]"), "{}", texts(&next));
 }
 
 
@@ -4110,4 +4111,16 @@ async fn parallel_choice_accept_or_decline_continues_the_same_task_with_the_real
         r.a.stop_task("test");
         assert_eq!(r.a.task.parallel,Mode::Default);
     }
+}
+
+#[tokio::test]
+async fn operation_skills_user_added_and_disabled_skill_changes_the_real_prompt() {
+    let mut r=rig("skill-wire");r.a.cfg.model.operation_profiles=true;r.a.cfg.model.max_parallel=1;r.a.cfg.live.pause_ms=60_000;
+    let dir=r.dir.clone();let skills=crate::operation_skills::Store::at(&dir);skills.enable("blender",false).unwrap();
+    skills.save(None,"Operation test","blender","Use fixture modeling hint only").unwrap();r.a.skill_store=Some(skills.clone());
+    let mut q=r.on_a_line(rules(vec![("Blender",vec![("click",json!({"x":10,"y":20}))])])).await;r.hear("用 Blender 建底座");
+    r.until("first request with skill",|r|r.a.task.steps.len()==1&&r.asked().is_some()).await;
+    let first=tokio::time::timeout(Duration::from_secs(5),q.recv()).await.unwrap().unwrap();let text=texts(&first);
+    assert!(text.contains("Use fixture modeling hint only")&&!text.contains("Blender 建模指南"),"{text}");
+    let next=tokio::time::timeout(Duration::from_secs(5),q.recv()).await.unwrap().unwrap();assert!(!texts(&next).contains("[Active operation skills]"));
 }

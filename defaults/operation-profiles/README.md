@@ -1,6 +1,6 @@
 # Bundled desktop operation playbooks
 
-The five Markdown guides are bundled with the executable. The agent selects a small guide locally and appends it to its existing screen request. They are advisory only; neither the guides nor their app classifier dispatch input.
+The bundled operation guides and the new user-managed skill list are advisory UI assistance. The agent selects a small guide locally and appends it to its existing screen request. They are advisory only; neither the guides nor their app classifier dispatch input.
 
 Default shortcuts are based on the official manuals; keyboard mappings, editions and localized menus vary. Verify the live UI rather than assuming a version or remapping. Relevant references:
 
@@ -12,6 +12,12 @@ Default shortcuts are based on the official manuals; keyboard mappings, editions
 - [KiCad schematic editor](https://docs.kicad.org/10.0/en/eeschema/eeschema.html)
 
 The same current-screen checks and configured confirmations still apply. A recognized engineering foreground also pins subsequent batched keystrokes to the original window; if a different native dialog/window gets focus, the executor refuses that step and requests fresh evidence. No automation scripts, old pointer coordinates or remembered permissions are used. A native dialog that remains within the same window may still change focus internally, so the model must stop at that boundary.
+
+## 技能 / Operation skills
+
+Settings → 技能 (Skills) → 新增技能 (Add skill). Give it a name, software/application keyword or `all`, and short reusable native UI guidance. Existing custom skills can be edited, enabled, disabled and deleted. The 150-entry Blender modeling guide is built in; it can be disabled or copied to a custom skill. Skill preferences are stored locally in the user's SayHand data directory and remain independent of workflow memory and chat history. They can be enabled for relevant software or a matching task keyword, and only the applicable enabled guidance is sent to the existing model request. It is ordinary advisory text, not authorization or executable code. Do not store keys, passwords, raw coordinates or scripts. No extra inference is made to select a skill.
+
+The Blender skill contains 150 concise modeling entries grouped by mode and purpose, including numerical transforms, views, selection, extrude, bevel, Boolean, modifiers and basic checks. Default left-select keymap; confirm mode and visible menus if keymaps or versions differ. Source references include the official [default keymap](https://docs.blender.org/manual/en/4.5/interface/keymap/blender_default.html), [mesh editing](https://docs.blender.org/manual/en/4.5/modeling/meshes/editing/introduction.html) and [precision transforms](https://docs.blender.org/manual/en/4.5/scene_layout/object/editing/transform/control/precision.html) manuals. Native keypad names `numpad0`–`numpad9`, `numpad_decimal`, `numpad_divide`, `numpad_plus`, `numpad_minus`, `numpad_multiply`, `numpad_enter` use distinct Windows key events where applicable. Do not assume top-row digits are view keys or change user keymap/NumLock automatically.
 
 ## Reproducible checks
 

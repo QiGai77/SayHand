@@ -775,6 +775,7 @@ impl Task {
 struct Known {
     task: u64,
     profile: Option<crate::operation_profiles::Selection>,
+    skills: Arc<str>,
     heard: usize,
     steps: usize,
     frame: Arc<Frame>,
@@ -1079,6 +1080,7 @@ pub struct Agent {
     pub jobs: std::sync::mpsc::Sender<Job>,
     pub tx: mpsc::UnboundedSender<Ev>,
     pub opts: Opts,
+    skill_store: Option<crate::operation_skills::Store>,
     hearing: Hearing,
     /// Presses of the key to talk with whose words have not been passed on yet.
     talks: VecDeque<Talk>,
@@ -1253,6 +1255,7 @@ impl Agent {
         let taskbar: fn((i32, i32)) -> Option<[i32; 4]> = if opts.sim.is_some() || cfg!(test) { |_| None } else { displays::taskbar };
         let drags: fn() -> bool = if opts.sim.is_some() || cfg!(test) { || false } else { || crate::input::real_buttons_held(&[]) };
         let (practice, off) = (!opts.execute && opts.sim.is_none(), !opts.autostart);
+        let skill_store=if !cfg!(test)&&opts.sim.is_none(){crate::operation_skills::Store::usual()}else{None};
         let news = tx.clone();
         let tracker = Tracker::start(store.clone(), ink.watch.clone(), move |n| news.send(Ev::Track(n)).is_ok());
         Self {
@@ -1271,6 +1274,7 @@ impl Agent {
             jobs,
             tx,
             opts,
+            skill_store,
             session: None,
             task: Task::new(1, matches!(hearing, Hearing::Held(_))),
             hearing,
@@ -2039,6 +2043,13 @@ impl Agent {
         self.cfg.live.pause() + SECOND_LOOK * self.task.silence_looks as u32
     }
 
+    pub(super) fn skills_for(&self,profile:Option<crate::operation_profiles::Selection>,front:u64)->Arc<str> {
+        if profile.is_none(){return Arc::from("");}
+        let book=match &self.skill_store {Some(store)=>match store.read(){Ok(b)=>b,Err(_)=>return Arc::from("")},None=>Default::default()};
+        let app=if book.needs_app()&&!cfg!(test)&&self.opts.sim.is_none()&&self.keys_elsewhere().is_none(){crate::input::real_app_stem(front)}else{None};
+        Arc::from(book.prompt(profile,app.as_deref(),&self.task.heard))
+    }
+
     pub(super) fn request_limit(&self) -> usize { self.task.parallel.requests(self.cfg.model.max_parallel) }
 
     /// Only a new, complete request may be interrupted for this local choice.
@@ -2176,7 +2187,8 @@ impl Agent {
             } else { None };
             crate::operation_profiles::select(self.cfg.model.operation_profiles, specialist, &self.task.heard)
         };
-        let known = Known { task: self.task.id, profile, heard: self.task.heard.len(), steps: under_way.unwrap_or(self.task.steps.len()), frame: frame.clone(), sharp: !small || self.cfg.provider.small_height == FULL, page: self.pages.newest(), back: seen, open: self.task.open, whole: self.task.whole, awaits, rested, clearing: told || clearing, base: self.head.as_ref().map(|h| h.base), preferences: self.preferences(), asked: self.looked };
+        let skills=if looks { self.head.as_ref().map_or_else(||Arc::from(""),|h|h.known.skills.clone()) } else {self.skills_for(profile,front)};
+        let known = Known { task: self.task.id, profile, skills, heard: self.task.heard.len(), steps: under_way.unwrap_or(self.task.steps.len()), frame: frame.clone(), sharp: !small || self.cfg.provider.small_height == FULL, page: self.pages.newest(), back: seen, open: self.task.open, whole: self.task.whole, awaits, rested, clearing: told || clearing, base: self.head.as_ref().map(|h| h.base), preferences: self.preferences(), asked: self.looked };
         if !looks { crate::operation_benchmark::request(self.task.id, id); }
         self.log.ev("ask", json!({"id": id, "why": why.name(), "heard": self.task.heard.chars().count(), "new": self.task.since(since).chars().count(), "after_last_word": self.task.last_heard.elapsed().as_millis() as u64, "images": images, "height": size.1, "stays_large": !small && (1..=self.cfg.model.stay_large).contains(&self.sharp), "parts": views.iter().map(|v| v.area).collect::<Vec<_>>(), "film": film.as_ref().map(|f| json!({"looks": f.looks(), "form": format!("{:?}", f.form), "ms": took})), "screen": frame.display + 1,
             "line": conn, "from": self.head.as_ref().map(|h| h.flight), "tokens": self.head.as_ref().map(|h| h.tokens)}));
@@ -2203,6 +2215,10 @@ impl Agent {
                 }));
                 text += &guide;
             }
+            let prior=self.head.as_ref().map(|h|&*h.known.skills);
+            let prior=if fresh&&!known.skills.is_empty(){None}else{prior};
+            let advice=crate::operation_skills::delta(&known.skills,prior);
+            if !advice.is_empty(){self.log.ev("operation_skills",json!({"bytes":advice.len(),"active":!known.skills.is_empty()}));text+=&advice;}
         }
         text += &self.marks_text(&frame, size);
         let cross = self.doubtful(&frame).filter(|_| !looks);
