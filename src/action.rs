@@ -260,7 +260,8 @@ impl Action {
             "ask_confirm" => {
                 let lines = f.get("then").and_then(Value::as_str).unwrap_or("").lines().filter(|l| !l.trim().is_empty());
                 // whatever comes after a line that cannot be read relies on it
-                let then = lines.map_while(Self::from_line).filter(|a| !matches!(a, Self::Wait { .. })).collect();
+                // Confirmed steps use the same boundary between coordinates and labels.
+                let then = lines.map_while(|line| Self::from_line(crate::workflow::click_label(line).0)).filter(|a| !matches!(a, Self::Wait { .. })).collect();
                 Self::AskConfirm { what: s("what")?, then }
             }
             "switch_display" => Self::SwitchDisplay { screen: n("screen")? },
@@ -840,6 +841,7 @@ mod tests {
             Some(Action::AskConfirm { then, .. }) => then,
             a => panic!("{a:?}"),
         };
+        assert!(read("CLICK 640|item 410\ntype next").is_empty());
         assert_eq!(read("click 640 410\nwait"), [Action::Click { x: 640, y: 410 }]);
         assert_eq!(read("click 1 2\n然后看看\nclick 3 4"), [Action::Click { x: 1, y: 2 }], "what comes after a line that nobody can read relies on it");
         assert!(read("").is_empty() && matches!(Action::from_fields("ask_confirm", json!({"what": "发送"}).as_object().unwrap()), Some(Action::AskConfirm { .. })));

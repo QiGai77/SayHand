@@ -52,6 +52,27 @@ struct Brought {
 
 impl Agent {
     pub(super) fn on_model(&mut self, id: u64, size: (u32, u32), e: ModelEv) {
+        // Work pointers are observations only. Do not mark a model answer as used,
+        // bypass confirmation, or obtain a lease on desktop input.
+        match &e {
+            ModelEv::Checking { sequence, point: (x, y), label } => {
+                if let Some(f) = self.flights.get(&id).filter(|f| !f.looks() && !f.accepted_done && f.between.is_none())
+                    && !self.stopped && self.paused.is_none() && self.session.is_some()
+                    && size.0 > 0 && size.1 > 0 && *x >= 0 && *y >= 0
+                    && (*x as u32) < size.0 && (*y as u32) < size.1 {
+                    let at = f.basis.frame.to_desktop(*x, *y, size);
+                    self.tip.show_worker(WorkKey { flight: id, sequence: *sequence, stage: WorkStage::Checking },
+                        at, &format!("核验目标：{label}"));
+                }
+                return;
+            }
+            ModelEv::CheckEnded { sequence } => {
+                let key = WorkKey { flight: id, sequence: *sequence, stage: WorkStage::Checking };
+                self.tip.retain_workers(|k| k != key);
+                return;
+            }
+            _ => {}
+        }
         // nobody else is at work, or this answer has been drawing so far
         let mine = self.acting.as_ref().is_none_or(|a| a.flight == id && a.running.is_none() && self.marking.is_some());
         let in_sight = matches!(&e, ModelEv::Call { action, .. } if self.in_sight(id, action, size));
@@ -100,6 +121,7 @@ impl Agent {
         let p = &Piece { id, frame, size, ms, words, looks, only_marks, mine, in_sight, half };
         match e {
             ModelEv::Growing { action: Action::Reply { .. } } if half => f.got = true,
+            ModelEv::Checking { .. } | ModelEv::CheckEnded { .. } => unreachable!("handled before the answer"),
             ModelEv::Aim { x, y } => self.on_aim(p, (x, y)),
             ModelEv::Ready(then) => self.is_ready(id, then),
             ModelEv::Coming => f.alive = Instant::now(),
@@ -310,7 +332,7 @@ impl Agent {
                     f.won = true;
                     // as long as nothing has been said or marked that it did not know about
                     let known = self.task.heard.get(f.known.heard..).is_some_and(|n| !n.contains(char::is_alphanumeric)) && f.basis.marks == self.ink.watch.rev();
-                    let asked = Some(consent::Asked { t0: f.t0, task: self.task.id, heard: words, steps: 0, basis: f.basis.clone(), size }).filter(|_| known);
+                    let asked = Some(consent::Asked { t0: f.t0, profile: f.known.profile, task: self.task.id, heard: words, steps: 0, basis: f.basis.clone(), size }).filter(|_| known);
                     self.led_to(id, words, looks);
                     self.voids_the_others(id, false);
                     // its end is not waited for, and who is asked something has been talking to us

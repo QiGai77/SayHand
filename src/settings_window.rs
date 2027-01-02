@@ -619,7 +619,12 @@ impl Window {
             "test" => {
                 self.doing = None;
                 let (Some(side), app, [id, url, key, model]) = (side, self.app.clone(), ["id", "url", "key", "model"].map(|k| s(k).to_string())) else { return };
-                self.doing = Some(self.later(async move { tried(&app, side, &id, &url, &key, &model).await }));
+                let n = m["n"].clone();
+                self.doing = Some(self.later(async move {
+                    let mut reply = tried(&app, side, &id, &url, &key, &model).await;
+                    reply["n"] = n;
+                    reply
+                }));
             }
             "models" => {
                 self.asking = None;
@@ -639,7 +644,12 @@ impl Window {
                         done["id"] = id.into();
                         self.say(&done);
                     }
-                    Err(e) => self.say(&tested(false, &format!("{e:#}"), "")),
+                    Err(e) => {
+                        let mut reply = tested(false, &format!("{e:#}"), "");
+                        reply["n"] = m["n"].clone();
+                        reply["save"] = json!(true);
+                        self.say(&reply);
+                    }
                 }
             }
             // whoever is at work finishes with the one from before

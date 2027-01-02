@@ -39,7 +39,7 @@ talk:{mode:'key',name:'F8',key:'f8',mic:'',mics:['Fixture']},prefs:{lines:[],mos
      if(m.do==='catalog-layout')fixture.catalog_layout=m.value;
      if(m.do==='ready')emit({say:'state',state:fixture});
      if(m.do==='models')emit({say:'models',n:m.n,names:m.url.includes(':3425/')?[['group/fast',''],['openai/gpt-vision','']]:[['fixture-vision-a',''],['fixture-vision-b','']]});
-     if(m.do==='test')emit({say:'tested',ok:true,text:'模拟测试通过（仅测试 UI 桥接）',bad:''});
+     if(m.do==='test'&&!window.deferTest)emit({say:'tested',n:m.n,ok:true,text:'模拟测试通过（仅测试 UI 桥接）',bad:''});
      if(m.do==='use'){
        const item={id:m.url.includes(':3425/')?'fixture-magpie':'fixture-local',name:m.name,url:m.url,host:new URL(m.url).host,key:!!m.key,tail:'',work:m.model,hear:'',full:{work:'',hear:''},after:{work:null,hear:null}};
        fixture.services=[item];fixture.work='custom';fixture.service.work=item.id;
@@ -153,10 +153,27 @@ talk:{mode:'key',name:'F8',key:'f8',mic:'',mics:['Fixture']},prefs:{lines:[],mos
  assert(m.some(x=>x.do==='use'&&x.model==='group/fast'&&x.key===''));
 
  await page.locator('#add').click();await page.locator('#provider-search').fill('OpenRouter');await page.locator('#preset-openrouter').click();await page.locator('#c-key').fill('synthetic-secret-for-test');
- await page.locator('#c-url').fill('https://another.example/v1/chat/completions');assert.equal(await page.locator('#c-key').inputValue(),'');
  await page.locator('#preset-doc').click();await page.locator('#preset-key').click();m=await page.evaluate(()=>window.fixtureMessages);
  assert(m.some(x=>x.do==='open'&&x.what==='preset-doc:openrouter'));
  assert(m.some(x=>x.do==='open'&&x.what==='preset-key:openrouter'));
+ await page.locator('#c-url').fill('https://another.example/v1/chat/completions');
+ assert.equal(await page.locator('#c-key').inputValue(),'');
+ assert(!await page.locator('.provider-banner').isVisible());
+ assert(!await page.locator('#preset-key').isVisible());
+ await page.locator('#c-model').fill('fixture-id');
+ await page.evaluate(()=>window.deferTest=true);
+ await page.locator('#try').click();
+ await page.locator('#stop').click();
+ await page.locator('#try').click();
+ const [stale,current]=await page.evaluate(()=>window.fixtureMessages.filter(x=>x.do==='test').slice(-2));
+ assert(stale.n && current.n && stale.n!==current.n);
+ await page.evaluate(n=>window.testSend({say:'tested',n,ok:true,text:'old'}),stale.n);
+ assert(await page.locator('#stop').isVisible(),'stale result must not enable Use');
+ await page.evaluate(n=>window.testSend({say:'tested',n,ok:true,text:'current'}),current.n);
+ await page.getByRole('button',{name:'使用',exact:true}).waitFor();
+ await page.evaluate(n=>window.testSend({say:'tested',n,ok:false,save:true,text:'fixture save error'}),current.n);
+ await page.getByText('fixture save error').waitFor();
+ m=await page.evaluate(()=>window.fixtureMessages);
  assert(!m.some(x=>x.url?.includes('another.example')&&x.key==='synthetic-secret-for-test'));
  await page.locator('#back').click();await page.locator('#back').click();
  // Hearing catalog has only entries with a documented speech endpoint.
@@ -184,6 +201,6 @@ talk:{mode:'key',name:'F8',key:'f8',mic:'',mics:['Fixture']},prefs:{lines:[],mos
  const visibleWidth=await page.locator('.provider-grid').evaluate(n=>n.scrollWidth<=n.clientWidth+1);
  assert(visibleWidth,'no horizontal scroll at narrow width');
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
- console.log(JSON.stringify({status:'PASS',templates:presets.length,speech:presets.filter(p=>p.hear).length,network_requests:requests.length,page_errors:errors,artifacts:out,tests:['offline brand SVGs','list and honeycomb toggle with preserved filters','layout preference on re-entry','staggered glass honeycomb','pointer proximity and stable targets','Magpie route ID selection','focus and hit targets','reduced motion','role catalog','filter','search','prefill','explicit fetch','model selection','test/use bridge','key origin clearing','allowlisted docs','footer within view']}));
+ console.log(JSON.stringify({status:'PASS',templates:presets.length,speech:presets.filter(p=>p.hear).length,network_requests:requests.length,page_errors:errors,artifacts:out,tests:['offline brand SVGs','list and honeycomb toggle with preserved filters','layout preference on re-entry','staggered glass honeycomb','pointer proximity and stable targets','Magpie route ID selection','focus and hit targets','reduced motion','role catalog','filter','search','prefill','explicit fetch','model selection','test/use bridge','key and branding origin checks','stale probe rejection','save error feedback','allowlisted docs','footer within view']}));
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

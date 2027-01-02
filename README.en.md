@@ -14,6 +14,12 @@ Operate a Windows PC by voice. You say what you want; a model looks at screensho
 - **It does not take your mouse.** It has a pointer of its own and borrows the system pointer only for the moment of a click. Click or press a key and it stops; once you keep still it looks at the screen again and goes on.
 - **It works with any program.** It only sees screenshots and only sends mouse and keyboard input. No browser extension, no accessibility API.
 - **No window in your way.** There is only a small ball at the top of the screen. While it works, the name of the task and a stop button appear beside it.
+- **Neon pointer.** Click the preview under Advanced → Pointer to try the click marker. Pick a preset or enter #RRGGBB, tune size, glow and trail length, or switch back to Classic. Run `sayhand cursor` to see several labeled pointers in a visual demo. Live tasks use one real input pointer plus bounded target-check and queue indicators.
+
+<p align="center">
+  <img src="docs/images/neon-colors.png" width="420" alt="The neon pointer in five colors, on dark and on light, the last one clicking">
+  <img src="docs/images/neon-parallel.png" width="560" alt="Four neon pointers working in different windows at once, each with a comet tail and a label: A, B, C, D">
+</p>
 
 Written in Rust. Works with OpenAI (an API key or a ChatGPT plan), DeepSeek, and custom APIs compatible with those of OpenAI or Anthropic.
 
@@ -181,6 +187,32 @@ One event loop in [agent.rs](src/agent.rs) decides when to ask, act and stop. Mo
 - **Drawings follow the content.** When the page scrolls, the lines and boxes move with it. [track.rs](src/track.rs)
 - **Click correction for DeepSeek and custom APIs.** Windows OCR locates the target text on the PC and the click is moved to its centre; narrow targets are enlarged and checked first. With "Precise clicking" on, every click is checked. [by_words.rs](src/by_words.rs), [crops.rs](src/crops.rs)
 
+## Advanced features
+
+### Local workflow memory and faster execution
+
+After a completed real task, type `/learn NAME`; type the exact saved name or `/workflow NAME` next time. Saved steps are bounded, user-selected historical navigation hints, never a macro, screenshot, remembered coordinates, typed values or prior authorization. Current-screen checks and confirmations remain in place. Incomplete, failed, rehearsal, simulated or manually interrupted tasks are not saved. List and forget with `/workflows` and `/forget-workflow NAME`, or open Workflow memory from Custom instructions. Workflows and usage records are managed separately; the workflow page provides an explicit clear-all confirmation.
+
+The existing Fast setting now defaults to shorter cosmetic virtual-pointer travel; custom timings are preserved, Slow is unchanged, and there is no additional speed mode. Actual input checks, dragging, typing, user take-over and confirmation rules do not change. Concurrent requests can reuse a single short-lived JPEG/data-URL encoding of the exact same immutable frame, resolution, quality and red-cross overlay. It is never a substitute for fresh evidence.
+
+### Built-in Windows and engineering UI playbooks
+
+SayHand locally recognizes Blender, KiCad and its schematic/PCB editors by the foreground executable (or an editor title suffix inside the KiCad process). A named application in a user request is only a provisional planning hint. Other applications use the general Windows playbook.
+
+Windows guidance focuses on native shortcuts, first-item verification, predictable batches, focus and recovery. Blender guidance covers exact dimensions, units, modes, native transforms, arrays, symmetry, verified Booleans and topology checks. KiCad separates schematic and PCB workflows, including net and pin verification, placement, routing, ERC, DRC and output checks. Current visual evidence, input checks and confirmations remain authoritative. No scripts or coordinate replay; no extra model request. In a recognized engineering editor, queued keystrokes stay bound to the original foreground window; a changed window interrupts the batch for fresh evidence. A stateful connection receives the guide only on a fresh task or profile change. Set `[model] operation_profiles = false` in settings.toml to opt out. Actual task speed and quality still require task-level measurement.
+
+### Provider catalog
+
+The More tab for work and transcription now opens a searchable, bilingual catalog of 23 official, gateway and local endpoint templates. It includes OpenAI, Claude, Gemini, DeepSeek, Grok, Kimi, GLM, Qwen Model Studio, Ark, OpenRouter, SiliconFlow, Groq, Together, Fireworks, Mistral, NVIDIA NIM, Magpie, Ollama, LM Studio, vLLM and llama.cpp, with separate region options where applicable. Manual endpoints remain available. Choose the compact list (default) or animated glass-lens honeycomb; the local display preference is retained, and both use bundled SVG brand marks. Magpie is available at its documented editable loopback port, and routing-group model IDs are preserved.
+
+Templates only fill name and endpoint, never a secret or a guessed model ID. Fetch models reads the provider's real list; manually enter an ID if the provider does not list it. The existing compatibility probe tests the selected model before use. Changing the service origin clears an unsaved key; saved keys remain origin-bound. Choosing a template alone makes no network request, and test calls may incur usage. The catalog is inspired by [DeskDive](https://github.com/lymvista/DeskDive); the endpoints are independently documented with official links.
+
+### Live parallel work indicators
+
+Neon mode now shows actual target-check/OCR work and accepted queued clicks, not only the cursor demo. Up to four target-preparation jobs per model answer can overlap; the existing single Windows input executor still checks freshness, preserves action order and handles user interruption/confirmation. Waiting indicators never click.
+
+For independent read-only screen analysis, run `sayhand parallel-inspect inspect.json --send-crops`. See the JSON example in the Chinese README. Specify 2–4 crop rectangles in display-relative physical pixels. Each must be at least 16×16 and smaller than the entire display. Check their combined coverage. Capture stops if the selected display geometry changes during authorization. Each worker sends only its selected crop from the same captured frame and answers its own question using the configured model and existing cost budget. Results are returned in completion order; Ctrl+C cancels locally; requests already sent may still lead to provider charges. This command has no input tools. It is not multiple independent Windows mouse/keyboard sessions.
+
 ## More
 
 <details>
@@ -273,21 +305,3 @@ SayHand was designed and developed by [Lenfaa](https://github.com/Lenfaa).
 ## License
 
 [MIT](LICENSE). Not affiliated with or endorsed by OpenAI or DeepSeek. Product names belong to their owners.
-
-### Local workflow memory and faster execution
-
-After a completed real task, type `/learn NAME`; type the exact saved name or `/workflow NAME` next time. Saved steps are bounded, user-selected historical navigation hints, never a macro, screenshot, remembered coordinates, typed values or prior authorization. Current-screen checks and confirmations remain in place. Incomplete, failed, rehearsal, simulated or manually interrupted tasks are not saved. List and forget with `/workflows` and `/forget-workflow NAME`, or open Workflow memory from Custom instructions. Workflows and usage records are managed separately; the workflow page provides an explicit clear-all confirmation.
-
-The existing Fast setting now defaults to shorter cosmetic virtual-pointer travel; custom timings are preserved, Slow is unchanged, and there is no additional speed mode. Actual input checks, dragging, typing, user take-over and confirmation rules do not change. Concurrent requests can reuse a single short-lived JPEG/data-URL encoding of the exact same immutable frame, resolution, quality and red-cross overlay. It is never a substitute for fresh evidence.
-
-### Built-in Windows and engineering UI playbooks
-
-SayHand locally recognizes Blender, KiCad and its schematic/PCB editors by the foreground executable (or an editor title suffix inside the KiCad process). A named application in a user request is only a provisional planning hint. Other applications use the general Windows playbook.
-
-Windows guidance focuses on native shortcuts, first-item verification, predictable batches, focus and recovery. Blender guidance covers exact dimensions, units, modes, native transforms, arrays, symmetry, verified Booleans and topology checks. KiCad separates schematic and PCB workflows, including net and pin verification, placement, routing, ERC, DRC and output checks. Current visual evidence, input checks and confirmations remain authoritative. No scripts or coordinate replay; no extra model request. In a recognized engineering editor, queued keystrokes stay bound to the original foreground window; a changed window interrupts the batch for fresh evidence. A stateful connection receives the guide only on a fresh task or profile change. Set `[model] operation_profiles = false` in settings.toml to opt out. Actual task speed and quality still require task-level measurement.
-
-### Provider catalog
-
-The More tab for work and transcription now opens a searchable, bilingual catalog of 23 official, gateway and local endpoint templates. It includes OpenAI, Claude, Gemini, DeepSeek, Grok, Kimi, GLM, Qwen Model Studio, Ark, OpenRouter, SiliconFlow, Groq, Together, Fireworks, Mistral, NVIDIA NIM, Magpie, Ollama, LM Studio, vLLM and llama.cpp, with separate region options where applicable. Manual endpoints remain available. Choose the compact list (default) or animated glass-lens honeycomb; the local display preference is retained, and both use bundled SVG brand marks. Magpie is available at its documented editable loopback port, and routing-group model IDs are preserved.
-
-Templates only fill name and endpoint, never a secret or a guessed model ID. Fetch models reads the provider's real list; manually enter an ID if the provider does not list it. The existing compatibility probe tests the selected model before use. Changing the service origin clears an unsaved key; saved keys remain origin-bound. Choosing a template alone makes no network request, and test calls may incur usage. The catalog is inspired by [DeskDive](https://github.com/lymvista/DeskDive); the endpoints are independently documented with official links.

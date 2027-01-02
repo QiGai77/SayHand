@@ -101,6 +101,12 @@ slow_ms = [380, 800, 1300]         # the same with speed = "slow"
 still_ms = 50                      # borrow the system pointer once the user has kept it still this long
 patience_ms = 2000                 # give up on a click after waiting this long for the pointer
 stroke_ms = 60                     # drawing with speed = "fast": least time for each short piece of a line (20-120). Raise it if a drawing program loses parts of a curve
+look = "neon"                      # neon: bright, with light around it and a comet tail | classic: dark with a light edge
+color = "lime"                     # neon color: lime | cyan | violet | pink | amber | "#rrggbb"
+glow = 1.0                         # how strong the light around the neon pointer is, 0-2
+trail_px = 160                     # maximum trail length at 100% scaling, 40-280
+pinpoint = true                    # mark the exact click with four short ticks
+trail = true                       # comet tail behind the neon pointer while it moves
 
 [keyboard]
 letter_ms = 15                     # time between two typed letters (1-200). Raise it if a program loses letters or mixes them up

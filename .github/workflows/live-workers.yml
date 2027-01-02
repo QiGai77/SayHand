@@ -1,0 +1,41 @@
+name: Live worker regression
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "build.rs"
+      - ".github/workflows/live-workers.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-workers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Stable Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Check all targets with native resources
+        run: cargo +stable check --locked --all-targets
+      - name: Test neon rendering and pointer settings
+        run: |
+          cargo +stable test --locked --bin sayhand glow::tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable test --locked --bin sayhand advanced::tests
+      - name: Test worker allocation and concurrency
+        run: cargo +stable test --locked --bin sayhand work_
+      - name: Test task file and output validation
+        run: cargo +stable test --locked --bin sayhand parallel_inspect::tests
+      - name: Mock model transport (no real account or screenshot)
+        run: cargo +stable test --locked --bin sayhand parallel_inspection_sends_only_its_own_crop_and_no_input_tools

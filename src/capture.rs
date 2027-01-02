@@ -221,6 +221,34 @@ impl Source {
     }
 }
 
+/// Capture a named display once, without following the foreground window.
+/// The same DXGI/GDI fallback rules as the normal capture loop apply.
+pub fn snapshot(at: Display, index: usize) -> Result<Frame> {
+    if crate::displays::list().get(index) != Some(&at) {
+        bail!("捕获前显示器发生变化");
+    }
+    let mut source = Source::new(at, index)?;
+    let begun = Instant::now();
+    let f = match &mut source {
+        Source::Slow { at, index } => gdi(at, *index).context("屏幕捕获不可用")?,
+        Source::Fast(d) => loop {
+            if begun.elapsed() > Duration::from_secs(4) { bail!("屏幕捕获超时"); }
+            match d.next(Duration::from_millis(50))? {
+                Some(f) => break f,
+                None if other_way(d.fresh, d.empty.is_some(), begun.elapsed()) => {
+                    if let Some(f) = gdi(&at, index).or_else(|| d.empty.take()) { break f; }
+                    d.fresh = false;
+                }
+                None => {}
+            }
+        },
+    };
+    if crate::displays::list().get(index) != Some(&at) || (f.x, f.y, f.w, f.h, f.display) != (at.x, at.y, at.w, at.h, index) {
+        bail!("捕获期间显示器发生变化");
+    }
+    Ok(f)
+}
+
 /// What the user should know about it.
 #[derive(Debug, PartialEq)]
 pub enum News {

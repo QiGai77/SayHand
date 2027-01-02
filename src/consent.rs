@@ -18,6 +18,8 @@ pub(super) struct Asked {
     pub heard: usize,
     pub steps: usize,
     pub basis: Basis,
+    // Confirmation does not cancel the window constraint on queued input.
+    pub profile: Option<crate::operation_profiles::Selection>,
     pub size: (u32, u32),
 }
 
@@ -123,7 +125,7 @@ impl Agent {
     fn as_an_answer(&mut self, a: &Asked, steps: Vec<Action>) {
         let id = self.next_id();
         let t = &self.task;
-        let known = Known { task: t.id, profile: None, heard: a.heard, steps: a.steps, frame: a.basis.frame.clone(), sharp: true, page: 0, back: vec![], open: t.open, whole: t.whole, awaits: false, rested: self.task.resting, clearing: false, base: None, preferences: self.preferences(), asked: a.t0 };
+        let known = Known { task: t.id, profile: a.profile, heard: a.heard, steps: a.steps, frame: a.basis.frame.clone(), sharp: true, page: 0, back: vec![], open: t.open, whole: t.whole, awaits: false, rested: self.task.resting, clearing: false, base: None, preferences: self.preferences(), asked: a.t0 };
         let mut f = Flight::new(Reason::Agreed, a.basis.clone(), known, None);
         f.t0 = a.t0;
         self.task.knew.insert(id, a.heard);

@@ -32,6 +32,8 @@ jobs:
         run: cargo +stable check --locked --all-targets
       - name: Workflow memory, GPT labels and full agent routing
         run: cargo +stable test --locked --bin sayhand workflow
+      - name: Confirmation parser and queued input
+        run: cargo +stable test --locked --bin sayhand a_question_comes_with_what_to_do_after_a_yes
       - name: Exact-frame encoding cache
         run: cargo +stable test --locked --bin sayhand encode_cache
       - name: Exact sampled frame-difference parity

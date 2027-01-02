@@ -71,9 +71,10 @@ pub fn command(text: &str) -> Option<Command> {
 /// let digits in the label supply missing coordinates.
 pub fn click_label(line: &str) -> (&str, Option<String>) {
     let line = line.trim().trim_matches('`').trim_start_matches("- ").trim();
-    let Some((base, label)) = line.split_once(" | ") else { return (line, None) };
+    let Some((base, label)) = line.split_once(['|', '｜']) else { return (line, None) };
+    let base = base.trim_end();
     let mut words = base.split_whitespace();
-    if !matches!(words.next(), Some("click" | "double" | "right")) {
+    if !words.next().is_some_and(|verb| ["click", "double", "right"].iter().any(|v| verb.eq_ignore_ascii_case(v))) {
         return (line, None);
     }
     let first = words.next().unwrap_or_default();
@@ -250,6 +251,7 @@ mod tests {
     #[test]
     fn gpt_click_metadata_never_changes_coordinates_or_typed_text() {
         assert_eq!(click_label("click 120 300 | File menu"), ("click 120 300", Some("File menu".into())));
+        assert_eq!(click_label("CLICK 1 2|Panel 5"), ("CLICK 1 2", Some("Panel 5".into())));
         assert_eq!(click_label("type hello | world"), ("type hello | world", None));
         assert_eq!(click_label("click 120 | File 300"), ("", None));
         assert_eq!(click_label("right 120 300 | password"), ("right 120 300", None));

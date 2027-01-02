@@ -1226,21 +1226,26 @@ pub mod tests {
             }
             f
         };
+        // Replay a 25 fps trace. Sleeping *after* rendering added the CPU
+        // cost of each frame to the interval, changing the 800 ms baseline
+        // with machine load. Exercise the real settle logic at fixed times.
+        let start = Instant::now() - ms(1100);
+        let at = |i: i32| start + ms(i as u64 * 40);
         for i in 0..20 {
-            st.push(snow(i, false));
-            std::thread::sleep(ms(40));
+            push_at(&st, snow(i, false), at(i));
         }
-        let (t, s) = (Instant::now(), Settle { first: ms(150), quiet: ms(80), max: ms(1000) });
+        let t = at(20) - ms(1);
+        let s = Settle { first: ms(150), quiet: ms(80), max: ms(1000) };
         let before = st.latest().unwrap();
         for i in 20..24 {
-            st.push(snow(i, false));
-            std::thread::sleep(ms(40));
+            push_at(&st, snow(i, false), at(i));
         }
         assert!(!st.differs(&before, &st.latest().unwrap(), t), "only snow");
         assert!(!st.settle(t, s, || false));
-        let t = Instant::now();
-        st.push(snow(30, true));
+        let t = at(24) - ms(1);
+        push_at(&st, snow(30, true), at(24));
         assert!(st.differs(&before, &st.latest().unwrap(), t), "a window opened");
+        assert!(st.settle(t, s, || false), "a window is a real reaction");
     }
 
     #[test]

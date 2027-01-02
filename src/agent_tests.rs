@@ -4034,6 +4034,7 @@ async fn operation_profiles_reach_the_model_once_per_stateful_context() {
 async fn operation_profiles_engineering_batch_keeps_initial_window() {
     use crate::operation_profiles::{Profile, Selection};
     for (name, selection, expected) in [
+        ("confirmed", Selection::Foreground(Profile::Pcb), 41),
         ("focused", Selection::Foreground(Profile::Blender), 41),
         ("provisional", Selection::Requested(Profile::Blender), ANY_WINDOW),
         ("general", Selection::General, ANY_WINDOW),
@@ -4045,7 +4046,14 @@ async fn operation_profiles_engineering_batch_keeps_initial_window() {
         f.known.profile = Some(selection);
         f.basis.foreground = 41;
         f.basis.under = 41;
-        r.answers(id, vec![Action::Hotkey { keys: "g".into() }, Action::Type { text: "12".into() }]);
+        let steps = vec![Action::Hotkey { keys: "g".into() }, Action::Type { text: "12".into() }];
+        if name == "confirmed" {
+            r.answers(id, vec![Action::AskConfirm { what: "Set dimension".into(), then: steps }]);
+            assert!(r.a.confirm.is_some() && r.presses().is_empty());
+            r.a.on_guard(GuardEv::Confirm);
+        } else {
+            r.answers(id, steps);
+        }
         assert!(r.jobs.try_iter().any(|j| matches!(j, Job::Do { action: Action::Hotkey { .. }, .. })));
         r.hands_done(true);
         let next = r.jobs.try_iter().find_map(|j| match j {
