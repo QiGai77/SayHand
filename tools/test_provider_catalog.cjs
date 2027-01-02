@@ -37,10 +37,10 @@ talk:{mode:'key',name:'F8',key:'f8',mic:'',mics:['Fixture']},prefs:{lines:[],mos
    Object.defineProperty(c,'webview',{value:{addEventListener:(t,f)=>{if(t==='message')handlers.push(f)},postMessage:m=>{
      messages.push(JSON.parse(JSON.stringify(m)));
      if(m.do==='ready')emit({say:'state',state:fixture});
-     if(m.do==='models')emit({say:'models',n:m.n,names:[['fixture-vision-a',''],['fixture-vision-b','']]});
+     if(m.do==='models')emit({say:'models',n:m.n,names:m.url.includes(':3425/')?[['group/fast',''],['openai/gpt-vision','']]:[['fixture-vision-a',''],['fixture-vision-b','']]});
      if(m.do==='test')emit({say:'tested',ok:true,text:'模拟测试通过（仅测试 UI 桥接）',bad:''});
      if(m.do==='use'){
-       const item={id:'fixture-local',name:m.name,url:m.url,host:'127.0.0.1:1234',key:!!m.key,tail:'',work:m.model,hear:'',full:{work:'',hear:''},after:{work:null,hear:null}};
+       const item={id:m.url.includes(':3425/')?'fixture-magpie':'fixture-local',name:m.name,url:m.url,host:new URL(m.url).host,key:!!m.key,tail:'',work:m.model,hear:'',full:{work:'',hear:''},after:{work:null,hear:null}};
        fixture.services=[item];fixture.work='custom';fixture.service.work=item.id;
        emit({say:'connected',side:m.side,who:'custom',id:item.id,state:fixture});
      }
@@ -60,17 +60,42 @@ talk:{mode:'key',name:'F8',key:'f8',mic:'',mics:['Fixture']},prefs:{lines:[],mos
  assert.equal(await page.locator('#preset-openai').getAttribute('aria-label'),'OpenAI API — Responses');
  assert.equal(await page.locator('.honey-entry').first().evaluate(n=>getComputedStyle(n).animationName),'none','reduced motion');
  await page.screenshot({path:path.join(out,'sayhand-catalog-zh.png')});
- await page.locator('#preset-claude').hover();
- assert.equal(await page.locator('#preset-claude .hex-surface').evaluate(n=>getComputedStyle(n).stroke),'rgb(112, 150, 207)');
+ // Verify proximity animation with motion enabled, including neighboring lens
+ // response and stability of actual hit rectangles.
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.waitForTimeout(650);
+ const beforeBounds=await page.locator('#preset-claude').boundingBox();
+ await page.locator('#preset-claude .glass-lens').hover();
+ await page.waitForFunction(()=>parseFloat(document.querySelector('#preset-claude').style.getPropertyValue('--lens-scale'))>1.14);
+ assert(await page.locator('#preset-openai').evaluate(n=>parseFloat(n.style.getPropertyValue('--lens-scale'))>1));
+ assert.deepEqual(await page.locator('#preset-claude').boundingBox(),beforeBounds);
+ await page.waitForTimeout(300);
  await page.screenshot({path:path.join(out,'sayhand-catalog-hover.png')});
+ if(process.env.SAYHAND_MOTION_CAPTURE){
+   const motion=path.join(out,'motion');fs.mkdirSync(motion,{recursive:true});
+   let seq=0;const frame=async()=>{await page.screenshot({path:path.join(motion,String(seq++).padStart(3,'0')+'.png')});};
+   await page.mouse.move(4,4);await page.waitForTimeout(300);await frame();
+   for(const id of ['openai','claude','gemini','grok','deepseek','kimi']){
+     const b=await page.locator('#preset-'+id+' .glass-lens').boundingBox();
+     await page.mouse.move(b.x+b.width/2,b.y+b.height/2);
+     await page.waitForTimeout(80);await frame();await page.waitForTimeout(140);await frame();
+   }
+   await page.mouse.move(4,4);await page.waitForTimeout(230);await frame();
+   await page.locator('#filter-local').click();
+   for(let i=0;i<5;i++){await page.waitForTimeout(85);await frame();}
+   await page.locator('#filter-all').click();await page.waitForTimeout(650);
+ }
+
  await page.mouse.move(4,4);
+ await page.waitForFunction(()=>!document.querySelector('#preset-claude').style.getPropertyValue('--lens-scale'));
+ await page.emulateMedia({reducedMotion:'reduce'});
  const footer=await page.locator('#custom-endpoint').boundingBox();assert(footer.y+footer.height<=672);
- await page.locator('#filter-local').click();assert.equal(await page.locator('.provider-tile').count(),4);
+ await page.locator('#filter-local').click();assert.equal(await page.locator('.provider-tile').count(),5);
  await page.screenshot({path:path.join(out,'sayhand-catalog-local.png')});
  // Every tile remains a real accessible button; clipped corners may overlap but centers never do.
  assert(await page.locator('.provider-tile').evaluateAll(nodes=>nodes.every(n=>{const r=n.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===n;})));
- await page.locator('#filter-local').focus();await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement.id),'preset-ollama');
- assert.equal(await page.locator('#preset-ollama .hex-surface').evaluate(n=>getComputedStyle(n).stroke),'rgb(47, 86, 140)');
+ await page.locator('#filter-local').focus();await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement.id),'preset-magpie');
+ assert.equal(await page.locator('#preset-magpie .glass-lens').evaluate(n=>getComputedStyle(n).outlineColor),'rgb(47, 86, 140)');
  await page.locator('#provider-search').focus();
  await page.locator('#provider-search').fill('zzzz-no-provider');assert.equal(await page.locator('.provider-tile').count(),0);
  await page.getByText('没有匹配的渠道，试试其他关键词。').waitFor();
@@ -91,6 +116,22 @@ talk:{mode:'key',name:'F8',key:'f8',mic:'',mics:['Fixture']},prefs:{lines:[],mos
  assert(m.some(x=>x.do==='use'&&x.model==='fixture-vision-b'));
  await page.locator('#s-fixture-local .provider-mark img').waitFor();
  await page.screenshot({path:path.join(out,'sayhand-provider-connected.png')});
+ // The Magpie template uses the actual documented loopback chat endpoint.
+ // Simulated list provides a routing group whose full ID must survive test/use.
+ await page.locator('#add').click();await page.locator('#filter-local').click();
+ await page.locator('#preset-magpie').click();await page.locator('#c-url').waitFor();
+ assert.equal(await page.locator('#c-url').inputValue(),'http://127.0.0.1:3425/v1/chat/completions');
+ assert.equal(await page.locator('#c-key').inputValue(),'');
+ await page.screenshot({path:path.join(out,'sayhand-provider-magpie.png')});
+ await page.locator('#fetch-models').click();await page.getByText('获取到 2 个模型').waitFor();
+ await page.locator('#c-model').click();await page.getByRole('option').filter({hasText:'group/fast'}).click();
+ assert.equal(await page.locator('#c-model').inputValue(),'group/fast');
+ await page.locator('#try').click();await page.getByRole('button',{name:'使用',exact:true}).waitFor();await page.getByRole('button',{name:'使用',exact:true}).click();
+ await page.locator('#s-fixture-magpie').waitFor();
+ m=await page.evaluate(()=>window.fixtureMessages);
+ assert(m.some(x=>x.do==='models'&&x.url==='http://127.0.0.1:3425/v1/chat/completions'&&x.key===''));
+ assert(m.some(x=>x.do==='use'&&x.model==='group/fast'&&x.key===''));
+
  await page.locator('#add').click();await page.locator('#provider-search').fill('OpenRouter');await page.locator('#preset-openrouter').click();await page.locator('#c-key').fill('synthetic-secret-for-test');
  await page.locator('#c-url').fill('https://another.example/v1/chat/completions');assert.equal(await page.locator('#c-key').inputValue(),'');
  await page.locator('#preset-doc').click();await page.locator('#preset-key').click();m=await page.evaluate(()=>window.fixtureMessages);
@@ -119,6 +160,6 @@ talk:{mode:'key',name:'F8',key:'f8',mic:'',mics:['Fixture']},prefs:{lines:[],mos
  const visibleWidth=await page.locator('.provider-grid').evaluate(n=>n.scrollWidth<=n.clientWidth+1);
  assert(visibleWidth,'no horizontal scroll at narrow width');
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
- console.log(JSON.stringify({status:'PASS',templates:presets.length,speech:presets.filter(p=>p.hear).length,network_requests:requests.length,page_errors:errors,artifacts:out,tests:['offline brand SVGs','staggered honeycomb','focus and hit targets','reduced motion','role catalog','filter','search','prefill','explicit fetch','model selection','test/use bridge','key origin clearing','allowlisted docs','footer within view']}));
+ console.log(JSON.stringify({status:'PASS',templates:presets.length,speech:presets.filter(p=>p.hear).length,network_requests:requests.length,page_errors:errors,artifacts:out,tests:['offline brand SVGs','staggered glass honeycomb','pointer proximity and stable targets','Magpie route ID selection','focus and hit targets','reduced motion','role catalog','filter','search','prefill','explicit fetch','model selection','test/use bridge','key origin clearing','allowlisted docs','footer within view']}));
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

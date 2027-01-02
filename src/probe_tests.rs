@@ -390,3 +390,18 @@ async fn opencode_can_be_tried_and_says_what_is_wrong() {
     assert_eq!(all.iter().map(|m| (m.id.as_str(), m.full.as_str())).collect::<Vec<_>>(), [("deepseek-v4.1-flash", "DeepSeek V4.1 Flash 1214")]);
     assert_eq!(alike("DeepSeek V4.1 Flash 1214", &["kimi-k3".into(), "deepseek-v4.1-flash".into()])[0], "deepseek-v4.1-flash", "typed by hand, without a list");
 }
+
+#[tokio::test]
+async fn magpie_local_group_runs_the_real_chat_probe_without_a_key() {
+    let args = hits(Places::Pixels, 3);
+    let (url, got) = service(only_chat(move |_| chat(&args, 0))).await;
+    let endpoint = format!("{url}/v1/chat/completions");
+    let found = probe(&crate::vision::client().unwrap(), &endpoint, "group/fast", None, |_| {}).await.unwrap();
+    assert_eq!(found.manner.format, Format::Chat);
+    assert_eq!(found.address, endpoint);
+    assert!(found.aims);
+    let seen=got.lock().unwrap();
+    let posts: Vec<_> = seen.iter().filter(|a| a.path.ends_with("/v1/chat/completions")).collect();
+    assert!(!posts.is_empty());
+    assert!(posts.iter().all(|a| a.body["model"]=="group/fast" && a.header("authorization").is_none()));
+}

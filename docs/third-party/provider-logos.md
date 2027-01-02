@@ -29,3 +29,5 @@ The settings UI embeds original provider brand logo artwork as local SVG data UR
 | lmstudio | lmstudio.svg |
 | vllm | vllm-color.svg |
 | llamacpp | llamacpp.svg |
+
+- Magpie: [upstream official logo](https://github.com/yetone/magpie/blob/288191aabd8d5609ff7a85ef4c0cbc1c082a1a0b/build/icon/magpie-small.svg) (MIT; see `magpie.LICENSE`).

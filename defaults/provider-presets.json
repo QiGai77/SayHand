@@ -198,6 +198,17 @@
     "key_page": ""
   },
   {
+    "id": "magpie",
+    "zh": "Magpie 本机网关",
+    "en": "Magpie Gateway",
+    "group": "local",
+    "protocol": "Chat",
+    "work": "http://127.0.0.1:3425/v1/chat/completions",
+    "hear": "",
+    "docs": "https://github.com/yetone/magpie/blob/main/docs/integrating.md",
+    "key_page": ""
+  },
+  {
     "id": "ollama",
     "zh": "Ollama",
     "en": "Ollama",

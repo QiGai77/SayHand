@@ -74,7 +74,7 @@ mod tests {
                 assert!(link.username().is_empty() && link.password().is_none());
             }
         }
-        assert_eq!(all().iter().filter(|p| p.group == "local").count(), 4);
+        assert_eq!(all().iter().filter(|p| p.group == "local").count(), 5);
         assert!(all().iter().filter(|p| !p.hear.is_empty()).count() >= 5);
     }
 
@@ -82,6 +82,10 @@ mod tests {
     fn provider_presets_links_are_allowlisted() {
         assert_eq!(page("openai", true), Some("https://platform.openai.com/api-keys"));
         assert_eq!(page("ollama", true), page("ollama", false));
+        let magpie=all().iter().find(|p|p.id=="magpie").unwrap();
+        assert_eq!(magpie.work,"http://127.0.0.1:3425/v1/chat/completions");
+        assert!(magpie.hear.is_empty());
+        assert_eq!(page("magpie",false),Some("https://github.com/yetone/magpie/blob/main/docs/integrating.md"));
         assert_eq!(page("https://untrusted.example", false), None);
         assert_eq!(page("openai/../../evil", true), None);
     }

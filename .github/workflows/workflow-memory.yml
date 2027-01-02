@@ -50,6 +50,8 @@ jobs:
         run: cargo +stable test --locked --bin sayhand provider_presets
       - name: Live model list protocol fixture tests
         run: cargo +stable test --locked --bin sayhand offers::tests
+      - name: Magpie compatible gateway probe with routing group ID
+        run: cargo +stable test --locked --bin sayhand magpie_local_group_runs_the_real_chat_probe_without_a_key
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
