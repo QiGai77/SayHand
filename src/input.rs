@@ -213,7 +213,8 @@ fn pressed(vk: u16, down: bool, mark: usize) -> INPUT {
     if extended(vk) {
         f |= KEYEVENTF_EXTENDEDKEY;
     }
-    keyboard(vk, unsafe { MapVirtualKeyW(vk as u32, MAPVK_VK_TO_VSC) } as u16, f, mark)
+    let native=crate::keys::native_vk(vk);
+    keyboard(native, unsafe { MapVirtualKeyW(native as u32, MAPVK_VK_TO_VSC) } as u16, f, mark)
 }
 
 /// By this our own hook knows a key that was sent in the user's name and not by the executor.
@@ -394,6 +395,24 @@ impl InputSink for DryInput {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blender_guide_native_numpad_event_encoding() {
+        let pad=pressed(crate::keys::NUMPAD_ENTER,true,0);
+        let regular=pressed(crate::keys::ENTER,true,0);
+        let divide=pressed(0x6F,true,0);
+        let top=pressed(b'1' as u16,true,0);
+        let one=pressed(0x61,true,0);
+        unsafe {
+            assert_eq!(pad.Anonymous.ki.wVk.0,0x0D);
+            assert!(pad.Anonymous.ki.dwFlags.0 & KEYEVENTF_EXTENDEDKEY.0 != 0);
+            assert_eq!(regular.Anonymous.ki.dwFlags.0 & KEYEVENTF_EXTENDEDKEY.0,0);
+            assert_eq!(divide.Anonymous.ki.wVk.0,0x6F);
+            assert!(divide.Anonymous.ki.dwFlags.0 & KEYEVENTF_EXTENDEDKEY.0 != 0);
+            assert_ne!(one.Anonymous.ki.wVk,top.Anonymous.ki.wVk);
+        }
+    }
+
 
     #[test]
     fn elevation_of_known_processes() {

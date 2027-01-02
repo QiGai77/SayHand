@@ -8,6 +8,7 @@ on:
       - "defaults/provider-presets.json"
       - "tools/test_provider_catalog.cjs"
       - "tools/test_operation_benchmark.cjs"
+      - "tools/export_blender_keymap.py"
       - "defaults/settings.toml"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -61,6 +62,8 @@ jobs:
         run: cargo +stable test --locked --bin sayhand an_update_makes_it_quicker
       - name: Settings speed compatibility
         run: cargo +stable test --locked --bin sayhand the_names_of_the_three_speeds_are_still_understood
+      - name: Blender reference, workflow retrieval and native keypad events
+        run: cargo +stable test --locked --bin sayhand blender_guide
       - name: Built-in operation playbook routing and wire integration
         run: cargo +stable test --locked --bin sayhand operation_profiles
       - name: Original two pointer settings

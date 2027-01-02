@@ -2203,6 +2203,10 @@ impl Agent {
                 }));
                 text += &guide;
             }
+            if profile.is_some_and(|p|p.is_blender()) {
+                let prior = if fresh || profile != previous {None} else {self.head.as_ref().and_then(|h|self.task.heard.get(..h.known.heard))};
+                text += &crate::blender_guide::delta(&self.task.heard,prior);
+            }
         }
         text += &self.marks_text(&frame, size);
         let cross = self.doubtful(&frame).filter(|_| !looks);

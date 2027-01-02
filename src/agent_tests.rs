@@ -4022,9 +4022,10 @@ async fn operation_profiles_reach_the_model_once_per_stateful_context() {
     let s = texts(&first);
     assert!(s.contains("[Built-in UI playbook: Blender]") && s.contains("NOT verified as foreground"), "{s}");
     assert!(s.contains("Object Mode") && !s.contains("Edge.Cuts"), "{s}");
+    assert!(s.contains("Blender task-specific fast workflow") && s.contains("numpad1") && !s.contains("# versions\tkeymap"), "{s}");
     let next = tokio::time::timeout(Duration::from_secs(5), q.recv()).await.unwrap().unwrap();
     assert!(next["previous_response_id"].is_string(), "{next}");
-    assert!(!texts(&next).contains("[Built-in UI playbook:"), "{}", texts(&next));
+    assert!(!texts(&next).contains("[Built-in UI playbook:") && !texts(&next).contains("[Blender task-specific fast workflow"), "{}", texts(&next));
 }
 
 

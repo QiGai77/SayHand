@@ -117,6 +117,8 @@ impl Selection {
         }
     }
 
+    pub fn is_blender(self) -> bool { matches!(self,Self::Foreground(Profile::Blender)|Self::Requested(Profile::Blender)) }
+
     pub fn source(self) -> &'static str {
         match self {
             Self::General => "general",

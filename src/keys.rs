@@ -8,9 +8,25 @@ pub const ALT: u16 = 0x12;
 pub const WIN: u16 = 0x5B;
 pub const ESC: u16 = 0x1B;
 pub const ENTER: u16 = 0x0D;
+/// Keypad Enter has VK_RETURN plus the E0/extended flag; keep it distinct until native injection.
+pub const NUMPAD_ENTER: u16 = 0x10D;
+pub fn native_vk(vk:u16)->u16 { if vk==NUMPAD_ENTER {ENTER} else {vk} }
 pub const TAB: u16 = 0x09;
 
 pub fn vk(name: &str) -> Option<u16> {
+    if let Some(pad)=name.strip_prefix("numpad").or_else(||name.strip_prefix("kp")).or_else(||name.strip_prefix("np")) {
+        let key=pad.trim_start_matches(['_','-',' ']);
+        return Some(match key {
+            "0"|"1"|"2"|"3"|"4"|"5"|"6"|"7"|"8"|"9"=>0x60+key.parse::<u16>().ok()?,
+            "decimal"|"period"|"dot"|"."=>0x6E,
+            "divide"|"slash"|"/"=>0x6F,
+            "multiply"|"asterisk"|"*"=>0x6A,
+            "add"|"plus"=>0x6B,
+            "subtract"|"minus"|"-"=>0x6D,
+            "enter"|"return"=>NUMPAD_ENTER,
+            _=>return None,
+        });
+    }
     Some(match name {
         "ctrl" | "control" => CTRL,
         "alt" | "option" => ALT,
@@ -151,7 +167,7 @@ pub fn pretty(combo: &str) -> String {
 }
 
 pub fn extended(vk: u16) -> bool {
-    matches!(vk, 0x21..=0x28 | 0x2C..=0x2E | 0x5B..=0x5D | RIGHT_CTRL | RIGHT_ALT)
+    matches!(vk, 0x21..=0x28 | 0x2C..=0x2E | 0x5B..=0x5D | 0x6F | NUMPAD_ENTER | RIGHT_CTRL | RIGHT_ALT)
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -201,6 +217,20 @@ pub fn normalize(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blender_guide_numpad_keys_are_distinct_from_the_number_row() {
+        for n in 0..=9 { assert_eq!(Combo::parse(&format!("numpad{n}")).unwrap().main(),Some(0x60+n)); }
+        assert_eq!(Combo::parse("ctrl+numpad_1").unwrap().keys,[CTRL,0x61]);
+        assert_ne!(Combo::parse("1").unwrap(),Combo::parse("numpad1").unwrap());
+        assert_eq!(vk("numpad_decimal"),Some(0x6E));
+        assert_eq!(vk("numpad_divide"),Some(0x6F));
+        assert_eq!(vk("numpad_plus"),Some(0x6B));
+        assert_eq!(vk("numpad_minus"),Some(0x6D));
+        assert_ne!(vk("numpad_enter"),vk("enter"));
+        assert_eq!(native_vk(NUMPAD_ENTER),ENTER);
+        assert!(extended(NUMPAD_ENTER)&&extended(0x6F)&&!extended(ENTER)&&!extended(0x61));
+    }
 
     #[test]
     fn combos() {
