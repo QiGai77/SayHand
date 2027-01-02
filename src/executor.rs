@@ -654,7 +654,6 @@ impl Executor {
             if !self.practice {
                 self.last_press = Instant::now();
                 Self::sent(self.body.move_to(p.0, p.1))?;
-                self.tip.shape(self.body.cursor_shape());
             }
         }
         Ok(())
@@ -696,7 +695,6 @@ impl Executor {
         if !self.practice {
             self.lease.begin(|| self.body.cursor(), LONG_LOAN);
             Self::sent(self.body.move_to(at.0, at.1))?;
-            self.tip.shape(self.body.cursor_shape());
         }
         self.grab(gen_, b)
     }
@@ -781,7 +779,6 @@ impl Executor {
 
     /// Moves only our own pointer.
     fn travel(&mut self, gen_: u64, x: i32, y: i32) -> Result<(), Kind> {
-        self.tip.shape(crate::glow::CursorShape::Arrow);
         // when it is not on the screen it comes in from the edge
         let from = self.tip.get().unwrap_or_else(|| {
             let f = self.store.latest();
@@ -915,9 +912,8 @@ impl Executor {
         let r = Self::sent(self.body.move_to(to.0, to.1))
             .and_then(|_| self.tend())
             .and_then(|_| self.live(gen_))
-            .and_then(|_| { self.tip.shape(self.body.cursor_shape()); self.pointer_step(gen_, a) })
+            .and_then(|_| self.pointer_step(gen_, a))
             .and_then(|_| self.tend());
-        if r.is_ok() { self.tip.shape(self.body.cursor_shape()); }
         self.free();
         if park && r.is_ok() && self.lease.park() { return r; }
         let contested = self.lease.contended();
@@ -1372,7 +1368,7 @@ impl Executor {
                 };
                 Self::sent(ok)?;
                 nap(gap);
-                if !self.practice && !native_decimal && (i+1==all.len() || last_caret.elapsed()>=Duration::from_millis(60)) {
+                if !self.practice && !native_decimal && (i+1==all.len() || last_caret.elapsed()>=Duration::from_millis(80)) {
                     if let Some(at)=self.body.text_caret(front) { self.tip.text_at(at); }
                     last_caret=Instant::now();
                 }

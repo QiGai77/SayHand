@@ -82,7 +82,7 @@ jobs:
         run: |
           cargo +stable test --locked --bin sayhand blender_decimal_native_not_unicode
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo +stable test --locked --bin sayhand contextual_cursor
+          cargo +stable test --locked --bin sayhand typing_reuses_single_arrow_without_flash
       - name: Original two pointer settings
         run: cargo +stable test --locked --bin sayhand fast_modes_ui
       - name: Provider catalog layout preference persistence

@@ -33,7 +33,7 @@ pub trait InputSink: Send {
     fn foreground(&self) -> u64;
     /// True only for a verified local Blender foreground window.
     fn blender_foreground(&self, _expected: u64) -> bool { false }
-    fn cursor_shape(&self) -> crate::glow::CursorShape { crate::glow::CursorShape::Arrow }
+    /// Optional verified system text caret, purely for the existing visual pointer.
     fn text_caret(&self, _expected: u64) -> Option<(i32,i32)> { None }
     /// Let go of everything still held down, except these.
     fn release_but(&mut self, keys: &[u16], button: Option<Button>);
@@ -245,21 +245,6 @@ fn normalized(v: i32, origin: i32, size: i32) -> i32 {
 }
 
 impl InputSink for RealInput {
-    fn cursor_shape(&self) -> crate::glow::CursorShape {
-        use crate::glow::CursorShape::*;
-        use windows::Win32::UI::WindowsAndMessaging::*;
-        static STOCK: std::sync::OnceLock<Vec<(usize, crate::glow::CursorShape)>> = std::sync::OnceLock::new();
-        let stock = STOCK.get_or_init(|| {
-            [(IDC_IBEAM,Text),(IDC_SIZEWE,SizeWe),(IDC_SIZENS,SizeNs),
-             (IDC_SIZENWSE,SizeNwse),(IDC_SIZENESW,SizeNesw),(IDC_SIZEALL,Move),
-             (IDC_CROSS,Cross),(IDC_HAND,Hand)].into_iter().filter_map(|(id,shape)|
-                unsafe { LoadCursorW(None,id).ok() }.map(|c|(c.0 as usize,shape))).collect()
-        });
-        let mut info = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() };
-        if unsafe { GetCursorInfo(&mut info) }.is_err() || info.flags != CURSOR_SHOWING { return Arrow; }
-        stock.iter().find(|(cursor,_)| *cursor == info.hCursor.0 as usize).map(|(_,shape)| *shape).unwrap_or(Arrow)
-    }
-
     fn text_caret(&self, expected: u64) -> Option<(i32,i32)> {
         use windows::Win32::Graphics::Gdi::ClientToScreen;
         use windows::Win32::UI::WindowsAndMessaging::{GetGUIThreadInfo, GUITHREADINFO, GetWindowRect};
