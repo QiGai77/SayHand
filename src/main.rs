@@ -25,6 +25,7 @@ mod conversation;
 mod crops;
 mod displays;
 mod ease;
+mod glow;
 mod executor;
 mod fast;
 mod film_pick;
@@ -49,6 +50,7 @@ mod offers;
 mod overlay;
 mod phrases;
 mod pointer_lease;
+mod parallel_inspect;
 mod probe;
 mod prompts;
 mod proxy;
@@ -70,6 +72,8 @@ mod voice;
 mod wincrypt;
 mod wire;
 mod write_along;
+mod work_lanes;
+mod work_pool;
 
 use agent::{Agent, Ev, Hearing, Opts, Parts};
 use anyhow::{Context, Result, bail};
@@ -97,6 +101,7 @@ const HELP: &str = concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION"
   prompt           输出发给模型的提示词和工具定义
   mic              测量各麦克风的音量，不保存、不联网
   cursor           演示光标叠加层
+  parallel-inspect <任务文件.json> --send-crops    并行分析指定屏幕区域（真实模型请求，仅发送指定截图区域，不控制鼠标键盘）
   annotate-demo    演示屏幕标注；--png <目录> 输出为图片
   bench <targets.json> <图片目录> [--limit <n>]    测量点击命中率和延迟，产生费用
 
@@ -184,7 +189,7 @@ fn auth_mode(s: &str) -> Result<config::AuthMode> {
 fn cursor(cfg: &config::Config) -> Result<()> {
     use overlay::Pointer;
     let all = displays::list();
-    let o = overlay::Overlay::start(Default::default(), cfg.mouse.size, Duration::from_secs_f64(cfg.mouse.rest_s))?;
+    let o = overlay::Overlay::start(Default::default(), cfg.mouse.size, Duration::from_secs_f64(cfg.mouse.rest_s), cfg.mouse.neon())?;
     // a round on every display, so that the way from one to the other is shown too
     let m = &cfg.mouse;
     for (speed, pace) in [("slow", m.slow_ms), ("fast", m.fast_ms), ("in a row", m.in_a_row_ms)] {
@@ -210,6 +215,53 @@ fn cursor(cfg: &config::Config) -> Result<()> {
         o.leave();
         std::thread::sleep(Duration::from_millis(1200));
     }
+    if cfg.mouse.neon().is_some() {
+        parallel(&o, cfg)?;
+    }
+    Ok(())
+}
+
+/// Several neon pointers at the same time, each with a color and a label of its own, on the first display.
+fn parallel(o: &overlay::Overlay, cfg: &config::Config) -> Result<()> {
+    use overlay::Pointer;
+    println!("side by side");
+    let d = displays::list().into_iter().next().context("没有显示器")?;
+    let (x, y, w, h) = (d.x, d.y, d.w as i32, d.h as i32);
+    let at = |fx: f32, fy: f32| (x + (w as f32 * fx) as i32, y + (h as f32 * fy) as i32);
+    let work = [
+        ("汇总金额", vec![at(0.2, 0.3), at(0.28, 0.42), at(0.24, 0.52)]),
+        ("填写表单", vec![at(0.66, 0.5), at(0.7, 0.6), at(0.78, 0.7)]),
+        ("拖入发票", vec![at(0.18, 0.75), at(0.3, 0.62), at(0.4, 0.72)]),
+        ("发送消息", vec![at(0.8, 0.2), at(0.7, 0.28), at(0.74, 0.35)]),
+    ];
+    o.bar(Some(overlay::Bar { text: "整理 12 月报销并提交".into(), stop: true, moves: true, screen: [x, y, w, h], scale: d.scale as f32 / 100.0 }));
+    let pace = cfg.mouse.slow_ms;
+    let lanes: Vec<_> = work.into_iter().enumerate().map(|(i, (what, stops))| {
+        let p = o.lane(i as u8);
+        std::thread::spawn(move || {
+            p.tag(Some(format!("{} · {what}", glow::letter(i))));
+            p.stay();
+            std::thread::sleep(Duration::from_millis(180 * i as u64));
+            let mut from = overlay::way_in(stops[0], [x, y, x + w, y + h]);
+            for to in stops {
+                let (pts, dur) = executor::path(from, to, pace);
+                for q in &pts {
+                    p.at(q.0, q.1);
+                    std::thread::sleep(dur / pts.len() as u32);
+                }
+                p.press();
+                std::thread::sleep(Duration::from_millis(650));
+                from = to;
+            }
+            p.tag(None);
+            p.leave();
+        })
+    }).collect();
+    for l in lanes {
+        let _ = l.join();
+    }
+    o.bar(None);
+    std::thread::sleep(Duration::from_millis(1200));
     Ok(())
 }
 
@@ -531,9 +583,20 @@ async fn run(mut cfg: config::Config, prompts: prompts::Prompts, mut args: Args,
         let rest = Duration::from_secs_f64(cfg.mouse.rest_s);
         if let Some(a) = &face {
             a.ball.pointer(cfg.mouse.size, rest);
-            overlay::Tip::new(a.ball.clone(), rest)
+            a.ball.look(cfg.mouse.neon());
+            let tip = overlay::Tip::new(a.ball.clone(), rest);
+            if let Some(neon) = cfg.mouse.neon() {
+                // The ball remains the real input pointer; the worker layer never receives input.
+                match overlay::Overlay::start(Default::default(), cfg.mouse.size, rest, Some(neon)) {
+                    Ok(o) => tip.with_workers(o),
+                    Err(e) => { println!("并行指针不可用：{e:#}"); tip }
+                }
+            } else { tip }
         } else {
-            overlay::Overlay::start(stop.clone(), cfg.mouse.size, rest).map(|o| overlay::Tip::new(o, rest)).unwrap_or_else(|e| {
+            overlay::Overlay::start(stop.clone(), cfg.mouse.size, rest, cfg.mouse.neon()).map(|o| {
+                let tip = overlay::Tip::new(o.clone(), rest);
+                if cfg.mouse.neon().is_some() { tip.with_workers(o) } else { tip }
+            }).unwrap_or_else(|e| {
             println!("光标叠加层不可用：{e:#}");
             overlay::Tip::default()
         })
@@ -738,6 +801,23 @@ async fn command(mut args: Args) -> Result<()> {
         "check" => check(&cfg),
         "mic" => mic(&cfg),
         "cursor" => cursor(&cfg),
+        "parallel-inspect" => {
+            if !args.flag("--send-crops") {
+                bail!("此命令会把指定屏幕区域发给已配置的模型并产生费用，需要 --send-crops");
+            }
+            let path = args.rest.first().context("缺少任务 JSON 文件")?.clone();
+            args.rest.remove(0);
+            args.done()?;
+            let task = parallel_inspect::load(Path::new(&path))?;
+            let auth = authorize(&cfg).await?;
+            let http = vision::client()?;
+            let service = own_service(&cfg, &auth, &http).await?;
+            let log = log::Log::start(&cfg.log)?;
+            let ledger = ledger::Ledger::open(&Path::new(&cfg.log.dir).join("costs.jsonl"), cfg.budget.clone(), cfg.provider.price.clone())?.on_plan(auth.plan().is_some());
+            let line = service.map(|s| conversation::Line::telling_all(cfg.provider.clone(), auth.clone(), log, http.clone()).at_service(Some(s)));
+            let v = Arc::new(vision::Vision { http, auth, provider: cfg.provider.clone(), quality: cfg.screen.jpeg_quality, prompts: Arc::new(prompts), case: prompts::Case::of(&cfg), line });
+            parallel_inspect::run(&cfg, v, ledger, task).await
+        }
         "annotate-demo" => {
             let png = args.value("--png")?;
             args.done()?;

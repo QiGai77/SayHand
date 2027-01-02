@@ -26,6 +26,8 @@ enum Kind {
         is: fn(&Config) -> f64,
     },
     Switch(fn(&Config) -> bool),
+    /// One of these words.
+    Choice(&'static [&'static str], fn(&Config) -> String),
 }
 
 const fn number(section: &'static str, key: &'static str, slider: [f64; 3], file: [f64; 2], is: fn(&Config) -> f64) -> Setting {
@@ -40,14 +42,24 @@ const fn switch(section: &'static str, key: &'static str, is: fn(&Config) -> boo
     Setting { section, key, kind: Kind::Switch(is) }
 }
 
+const fn choice(section: &'static str, key: &'static str, words: &'static [&'static str], is: fn(&Config) -> String) -> Setting {
+    Setting { section, key, kind: Kind::Choice(words, is) }
+}
+
 /// The values that count for all models. Their defaults are those of defaults/settings.toml.
-static ALL: [Setting; 9] = [
+static ALL: [Setting; 15] = [
     number("live", "respond_ms", [200.0, 3000.0, 100.0], [200.0, 10_000.0], |c| c.live.respond_ms as f64),
     number_or_never("live", "ask_every_ms", [500.0, 10_000.0, 500.0], [500.0, 60_000.0], |c| c.live.ask_every_ms as f64),
     number("screen", "quiet_ms", [0.0, 1000.0, 100.0], [0.0, 10_000.0], |c| c.screen.quiet_ms as f64),
     number_or_never("session", "go_on_s", [0.2, 5.0, 0.2], [0.0, 3600.0], |c| c.session.go_on_s),
     number("keyboard", "letter_ms", [5.0, 100.0, 5.0], [1.0, 200.0], |c| c.keyboard.letter_ms as f64),
     number("mouse", "size", [12.0, 48.0, 2.0], [12.0, 64.0], |c| c.mouse.size as f64),
+    choice("mouse", "look", &["neon", "classic"], |c| if c.mouse.neon().is_some() { "neon" } else { "classic" }.into()),
+    choice("mouse", "color", &["lime", "cyan", "violet", "pink", "amber"], |c| c.mouse.color.trim().to_ascii_lowercase()),
+    number("mouse", "glow", [0.0, 2.0, 0.1], [0.0, 2.0], |c| c.mouse.glow),
+    switch("mouse", "trail", |c| c.mouse.trail),
+    number("mouse", "trail_px", [40.0, 280.0, 20.0], [40.0, 280.0], |c| c.mouse.trail_px as f64),
+    switch("mouse", "pinpoint", |c| c.mouse.pinpoint),
     switch("session", "ask_first", |c| c.session.ask_first),
     number_or_never("model", "look_back_s", [10.0, 60.0, 5.0], [10.0, 60.0], |c| c.model.look_back_s as f64),
     number("model", "look_back_per_s", [2.0, 15.0, 1.0], [1.0, 30.0], |c| c.model.look_back_per_s as f64),
@@ -59,6 +71,13 @@ fn on(yes: bool) -> &'static str {
 
 /// Whether the program can work with what the file says.
 pub fn check(cfg: &Config) -> Result<(), String> {
+    let m = &cfg.mouse;
+    if crate::glow::named(&m.color).is_none() {
+        return Err(format!("[mouse] color 可用 lime、cyan、violet、pink、amber 或 #rrggbb，当前为 \"{}\"", m.color));
+    }
+    if !(0.0..=2.0).contains(&m.glow) {
+        return Err(format!("[mouse] glow 取值范围为 0–2，当前为 {}", m.glow));
+    }
     for s in &ALL {
         let Kind::Number { file: [least, most], off, is, .. } = s.kind else { continue };
         let now = is(cfg);
@@ -78,6 +97,12 @@ pub fn state(cfg: &Config, works: bool) -> Value {
         let shown = match s.kind {
             Kind::Number { slider: [min, max, step], off, is, .. } => json!({"value": is(cfg), "usual": is(&delivered), "min": min, "max": max, "step": step, "off": off}),
             Kind::Switch(is) => json!({"value": on(is(cfg)), "usual": on(is(&delivered))}),
+            Kind::Choice(words, is) => {
+                // the file may say a word that is not offered here, such as a color of its own
+                let now = is(cfg);
+                let more = (!words.contains(&now.as_str())).then(|| now.clone());
+                json!({"value": now, "usual": is(&delivered), "options": words.iter().map(|w| w.to_string()).chain(more).collect::<Vec<_>>()})
+            }
         };
         all.insert(s.key.into(), shown);
     }
@@ -94,6 +119,8 @@ pub fn chosen(id: &str, value: &str, cfg: &Config) -> Option<Lines> {
     let p = &cfg.provider;
     let of_the_model = |key, value| vec![(format!("provider.{}", p.name), key, value)];
     match (id, value) {
+        ("color", _) if value.starts_with('#') && crate::glow::named(value).is_some() =>
+            Some(vec![("mouse".into(), "color", text(value))]),
         ("effort", _) => Depths::of(p).words().contains(&value).then(|| of_the_model("effort", text(value))),
         ("think", "on" | "off") if Depths::of(p) == Depths::Switch => Some(of_the_model("effort", text(if value == "on" { LONGER } else { "none" }))),
         ("precise", "on" | "off") if !p.api.traits().aims => Some(of_the_model("precise", (value == "on").to_string())),
@@ -115,6 +142,7 @@ impl Kind {
                 ((min..=max).contains(&place) || off && value == 0.0).then(|| place.to_string())
             }
             Self::Switch(_) => ["on", "off"].contains(&value).then(|| (value == "on").to_string()),
+            Self::Choice(words, _) => words.contains(&value).then(|| text(value)),
         }
     }
 }
@@ -217,16 +245,21 @@ mod tests {
             let values = match s.kind {
                 Kind::Number { slider: [min, max, _], off, .. } => [Some(min), Some(max), off.then_some(0.0)].into_iter().flatten().map(|v| (v.to_string(), json!(v))).collect::<Vec<_>>(),
                 Kind::Switch(_) => ["on", "off"].map(|v| (v.to_string(), json!(v))).to_vec(),
+                Kind::Choice(words, _) => words.iter().map(|v| (v.to_string(), json!(v))).collect(),
             };
             for (value, shown) in values {
                 assert_eq!(state(&after(DELIVERED, &[(s.key, &value)]), false)[s.key]["value"], shown, "{} = {value}", s.key);
             }
         }
+        let custom = after(DELIVERED, &[("color", "#0077FF"), ("trail_px", "100"), ("pinpoint", "off")]);
+        let n = custom.mouse.neon().unwrap();
+        assert_eq!((n.color, n.trail_px, n.pinpoint), ([0, 119, 255], 100, false));
+        assert!(chosen("color", "#notrgb", &custom).is_none());
         let c = after(DELIVERED, &[("go_on_s", "0.6000000000000001"), ("letter_ms", "40")]);
         assert_eq!((c.session.go_on_s, c.keyboard.letter_ms), (0.6, 40));
         // neither beside the slider nor something else
         let c = Config::delivered();
-        for (id, value) in [("size", "50"), ("size", "0"), ("size", "large"), ("letter_ms", "1"), ("ask_every_ms", "-500"), ("ask_first", "1"), ("max_parallel", "3")] {
+        for (id, value) in [("size", "50"), ("size", "0"), ("size", "large"), ("letter_ms", "1"), ("ask_every_ms", "-500"), ("ask_first", "1"), ("max_parallel", "3"), ("color", "teal"), ("look", "shiny"), ("glow", "3"), ("trail_px", "320"), ("pinpoint", "maybe")] {
             assert!(chosen(id, value, &c).is_none(), "{id} = {value}");
         }
     }
