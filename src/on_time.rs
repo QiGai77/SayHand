@@ -83,6 +83,7 @@ impl Agent {
         self.work_in();
         self.keeps_to_the_display();
         self.plays_a_touch();
+        self.advance_benchmark_suite(now);
         // whoever is speaking has not paused, although the words are not here yet
         let quiet = if self.speaking() { Duration::ZERO } else { now - self.task.last_heard };
         if self.confirm.is_some() && !self.task.phrase_checked && quiet >= PHRASE_SETTLED && self.answers_it(quiet) {

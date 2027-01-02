@@ -77,7 +77,7 @@ impl Agent {
         let mine = self.acting.as_ref().is_none_or(|a| a.flight == id && a.running.is_none() && self.marking.is_some());
         let in_sight = matches!(&e, ModelEv::Call { action, .. } if self.in_sight(id, action, size));
         let Some(f) = self.flights.get_mut(&id) else { return self.too_late(id, e) };
-        if crate::operation_benchmark::active() && f.known.task == self.task.id && !f.looks() {
+        if self.benchmark_measuring && crate::operation_benchmark::active() && f.known.task == self.task.id && !f.looks() {
             let first = matches!(&e, ModelEv::Aim { .. } | ModelEv::Growing { .. } | ModelEv::Said(_))
                 || matches!(&e, ModelEv::Call { action, .. } if !aside(&action.name()));
             let end = match &e { ModelEv::End { .. } => Some("answered"), ModelEv::Failed(_) => Some("failed"), _ => None };
@@ -272,6 +272,9 @@ impl Agent {
     fn begins(&mut self, p: &Piece, action: Action, call: String, target: Option<Pressed>) {
         let &Piece { id, size, ms, words, looks, only_marks, mine, in_sight, half, .. } = p;
         let (by_task, others, whole) = (self.by_task(), self.among_others(), self.whole());
+        if mine && !only_marks && matches!(&action, Action::Wait{on:WaitFor::User|WaitFor::Step})
+            && self.flights.get(&id).is_some_and(|f|f.known.task==self.task.id)
+            && self.stop_benchmark_suite("needs_user") {return;}
         let Some(f) = self.flights.get_mut(&id) else { return };
         let newer = !self.task.nothing_new(self.task.since(f.known.heard));
         // when everybody goes on talking there are always newer words; those that are not for us do not keep a task going
@@ -513,6 +516,8 @@ impl Agent {
         let &Piece { id, ms, .. } = p;
         self.log.ev("ask_failed", json!({"id": id, "ms": ms, "error": err}));
         say!("模型请求失败：{err}");
+        if self.flights.get(&id).is_some_and(|f|!f.looks()&&f.known.task==self.task.id)
+            && self.stop_benchmark_suite("model_error") {return;}
         let Some(f) = self.flights.remove(&id) else { return };
         let (why, looks, lined, done) = (f.why, f.looks(), f.abort.is_none(), f.accepted_done);
         drop(f);

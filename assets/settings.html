@@ -417,6 +417,7 @@ const WORDS = {
     look_back: "回看", look_back_s: "回看时长", "about-look_back_s": "可回看最近多久的画面，仅保存在内存中。设为“关”时不保存。",
     look_back_per_s: "每秒张数", "about-look_back_per_s": "画面变化时每秒保存的张数。越多越能看清快速动作。", pics: "张",
     look_back_memory: "预计内存", "about-look_back": "预计内存为画面持续变化时的占用，画面静止时更少。",
+    input_prediction: "输入联想", "about-input_prediction": "暂停输入时本地预测常用操作和任务续句；Tab 或点击建议仅填入输入框。仅使用已观察到的状态和当前会话的安全操作类别，不保存草稿，不额外调用模型。",
     letter_ms: "打字间隔", "about-letter_ms": "每个字符之间的间隔。漏字或乱序时可调大。",
     size: "指针大小",
     mouseTab: "鼠标", generalTab: "常规", trail_px: "拖尾长度", pinpoint: "点击定位", "about-pinpoint": "在实际点击位置短暂显示四个刻度。", previewMouse: "指针预览", replayMouse: "点击试用", hexMouse: "自定义颜色",
@@ -449,6 +450,7 @@ const WORDS = {
     look_back: "Look back", look_back_s: "How far back", "about-look_back_s": "How long it can still see what was on the screen. This is kept in memory only. When off, nothing is kept.",
     look_back_per_s: "Per second", "about-look_back_per_s": "How many pictures are kept each second while the screen changes. More of them show faster movements.", pics: "",
     look_back_memory: "Memory:", "about-look_back": "The memory is an estimate for while the screen keeps changing. It is less when the screen is still.",
+    input_prediction: "Input suggestions", "about-input_prediction": "Local suggestions after a short typing pause. Tab or click only appends to the draft. Uses observed task status and safe session command categories; no saved drafts or extra model requests.",
     letter_ms: "Typing interval", "about-letter_ms": "The time between two characters. Raise it if characters get lost or mixed up.",
     size: "Pointer size",
     mouseTab: "Pointer", generalTab: "General", trail_px: "Trail length", pinpoint: "Click marker", "about-pinpoint": "Four short marks show the exact click position.", previewMouse: "Pointer preview", replayMouse: "Click to try", hexMouse: "Custom color",
@@ -1054,7 +1056,7 @@ const ADVANCED = {
   model: [{ id: "effort" }, { id: "think" }, { id: "precise" }],
   waits: [{ id: "respond_ms", unit: "s", per: 1000 }, { id: "ask_every_ms", unit: "s", per: 1000 }, { id: "quiet_ms", unit: "s", per: 1000 }, { id: "go_on_s", unit: "s" }],
   back: [{ id: "look_back_s", unit: "s", also: showMemory }, { id: "look_back_per_s", unit: "pics", also: showMemory, only: "look_back_s" }],
-  hands: [{ id: "letter_ms", unit: "ms" }, { id: "ask_first" }],
+  hands: [{ id: "letter_ms", unit: "ms" }, { id: "input_prediction" }, { id: "ask_first" }],
   mouse: [{ id: "look" }, { id: "size", unit: "px" }, { id: "color" }, { id: "glow", unit: "pct", per: 0.01 }, { id: "trail" }, { id: "trail_px", unit: "px" }, { id: "pinpoint" }],
 };
 
@@ -1079,28 +1081,40 @@ function swatches(value) {
 let benchmarkData = {cases:[],runs:[],error:null}, benchmarkCopy = false;
 const benchWords = (zh,en) => state.lang === "zh" ? zh : en;
 function benchmarkPanel() {
-  const b=benchmarkData, runs=b.runs || [], cases=b.cases || [], active=runs.at(-1)?.status === "running";
-  const filtered=cases.filter(c=>!view.benchExcel||c.app==="Excel");
+  const b=benchmarkData, runs=b.runs || [], cases=b.cases || [], suite=b.suite, active=runs.at(-1)?.status === "running"||suite?.status==="running";
+  const scope=view.benchScope||(view.benchExcel?"excel":"all");
+  const filtered=cases.filter(c=>scope==="all"||scope==="excel"&&c.app==="Excel"||scope==="standard"&&[1,2,3].includes(c.id));
   const chosen=filtered.find(c=>c.id === (view.benchCase || 1)) || filtered[0];
   const r=(view.benchRun == null ? runs.at(-1) : runs.find(v=>v.index===view.benchRun)) || runs.at(-1), m=r?.metrics || {};
   const t=(ms)=>ms==null?"—":(ms/1000).toFixed(ms<10000?2:1)+" s";
-  const status=(s)=>({running:benchWords("运行中","Running"),claimed_done:benchWords("模型报告完成，待核验","Reported done; verify"),stopped:benchWords("已停止","Stopped"),unavailable:benchWords("模型不可用","Unavailable")})[s]||s;
+  const status=(s)=>({running:benchWords("运行中","Running"),claimed_done:benchWords("模型报告完成，待核验","Reported done; verify"),completed:benchWords("队列已结束","Queue finished"),pending:benchWords("排队中","Queued"),not_run:benchWords("未运行","Not run"),record_evicted:benchWords("历史记录已过期","History expired"),stopped:benchWords("已停止","Stopped"),unavailable:benchWords("模型不可用","Unavailable"),timeout:benchWords("超时","Time limit"),interrupted:benchWords("用户接管","User intervention"),approval_required:benchWords("需要确认","Approval needed"),needs_user:benchWords("需要人工操作","User step needed"),model_error:benchWords("模型请求失败","Model error"),desktop_error:benchWords("操作失败","Input error"),artifact_dir:benchWords("测试目录不可用","Test folder unavailable"),no_actions:benchWords("未执行桌面动作","No desktop action"),limit_reached:benchWords("达到记录上限","Record limit"),pass:benchWords("自动验收通过","Auto pass"),fail:benchWords("客观检查失败","Auto check failed"),needs_validation:benchWords("部分待验收","Needs verification")})[s]||s;
   const metric=(label,value)=>el("div",{class:"bench-metric"},el("b",{},value),el("small",{},label));
   const btn=(label,fn,disabled=false,id="")=>el("button",{class:"pill",id,disabled,onclick:fn},label);
   const caseLabel=c=>`#${c.id} · ${c.app}`;
   const select=el("select", {class:"bench-select",id:"benchmark-history",onchange:e=>{view.benchRun=Number(e.target.value);draw();}},runs.slice().reverse().map(v=>el("option",{value:v.index,selected:r?.index===v.index},`#${v.case} / ${status(v.status)} / ${t(v.elapsed_ms)}`)));
   const rows=(r?.steps||[]).map(st=>`${String(st.id).padStart(3)}  R${st.request??"—"}  ${st.action}  ${st.status}  ${benchWords("耗时","duration")} ${st.finished_ms==null?"—":t(st.finished_ms-st.dispatched_ms)}  ${benchWords("启动","start")} ${st.start_ms==null?"—":t(Math.max(0,st.start_ms-st.dispatched_ms))}  ${benchWords("等待","wait")} ${t(st.screen_wait_ms)}`);
   const requests=(r?.requests||[]).map(q=>`R${q.id}  ${q.status}  ${benchWords("首动作","first action")} ${t(q.first_action_ms)}  ${benchWords("总计","total")} ${t(q.total_ms)}`);
+  const assessment=r?.assessment;
+  const testScope=(value)=>{view.benchScope=value;view.benchExcel=value==="excel";draw();};
+  const suitePanel=suite&&el("div",{class:"bench-detail",id:"benchmark-suite-progress"},
+      el("div",{class:"bench-top"},el("strong",{},benchWords("自动测试进度","Automatic suite")," ",`${suite.completed}/${suite.total}`),el("small",{},status(suite.status)," ",t(suite.elapsed_ms))),
+      suite.reason&&el("p",{class:"bench-note"},benchWords("停止原因：","Stopped: "),status(suite.reason)),
+      el("div",{class:"bench-dash"},metric(benchWords("自动通过","Auto pass"),suite.auto_pass??0),metric(benchWords("客观检查失败","Auto failed"),suite.auto_fail??0),metric(benchWords("部分待验收","Needs verification"),suite.auto_pending??0),metric(benchWords("已获客观分","Evidence points"),`${suite.score?.passed??0}/${suite.score?.total??0}`),metric(benchWords("客观失分","Failed points"),suite.score?.failed??0),metric(benchWords("未核验分","Unverified points"),suite.score?.unverified??0)),
+      el("p",{class:"bench-note"},benchWords("每个独立检查项1分。未运行和待核验项均暂不计分（分母为整组全部检查项）；模型的完成声明或动作速度不代表正确率。","One point per criterion across the entire suite. Unrun and unverified checks earn no points yet; model claims and speed do not prove correctness.")),
+      el("div",{class:"bench-list"},(suite.entries||[]).map(e=>el("button",{class:"bench-task",disabled:e.run_id==null,onclick:()=>{view.benchRun=e.run_id;draw();}},el("span",{class:"bench-level"},`#${e.case}`),el("span",{},status(e.status),e.assessment?" / "+status(e.assessment.status):"",el("br"),el("small",{},e.total_ms!=null?t(e.total_ms):benchWords("时间上限 ","Limit ")+t(e.limit_ms)))))),
+      suite.artifact_dir&&el("p",{class:"bench-note"},benchWords("独立测试目录：","Artifact folder: "),suite.artifact_dir));
   return el("div",{class:"bench-page"},
     el("div",{class:"bench-top"},el("div",{},el("div",{class:"bench-kicker"},"SAYHAND / BENCHMARK"),el("h2",{},benchWords("真实操作基准测试","Desktop benchmark"))),btn(benchWords("返回设置","Settings"),()=>{view.benchTab=false;draw();})),
-    el("div",{},el("p",{class:"bench-note"},benchWords("十五项任务，五个难度。含 Excel 专项。实际调用当前模型，产生正常模型用量，并执行真实键鼠操作。每次只启动一项，不覆盖现有文件。","Fifteen real tasks, five levels, including Excel. Uses the configured model and real desktop input; normal usage applies. Start one at a time.")),
-      el("div",{class:"bench-controls"},btn(benchWords("全部任务","All tasks"),()=>{view.benchExcel=false;draw();},!view.benchExcel,"benchmark-all"),btn("Excel",()=>{view.benchExcel=true;draw();},view.benchExcel,"benchmark-excel")),
+    el("div",{},el("p",{class:"bench-note"},benchWords("十五项任务，五个难度。标准测试含3项可自动验收任务；也可选 Excel 或全部。自动队列逐项提交，实际调用当前模型并执行真实键鼠操作，产生正常用量。只操作独立测试目录中的新文件，遇到需确认、接管或异常时停止。","Fifteen tasks at five levels. Standard has three automatically checkable cases; choose Excel or all as well. The queue submits each sequentially, uses the configured model and real desktop input, and incurs normal usage. New artifacts only; stops on approval, user takeover, or error.")),
+      el("div",{class:"bench-controls"},btn(benchWords("标准自动验收","Standard (3)"),()=>testScope("standard"),scope==="standard","benchmark-standard"),btn(benchWords("全部任务","All tasks"),()=>testScope("all"),scope==="all","benchmark-all"),btn("Excel",()=>testScope("excel"),scope==="excel","benchmark-excel")),
       el("div",{class:"bench-list"},filtered.map(c=>el("button",{class:"bench-task",id:`bench-case-${c.id}`,"aria-pressed":String(chosen?.id===c.id),onclick:()=>{view.benchCase=c.id;draw();}},el("span",{class:"bench-level"},`L${c.level}`),el("span",{},caseLabel(c),el("br"),el("small",{},c.check))))),
       chosen&&el("p",{class:"bench-note"},chosen.prompt),
-      el("div",{class:"bench-controls"},btn(benchWords("开始本项","Run selected"),()=>{view.benchRun=null;benchmarkCopy=false;tell("benchmark-start",{id:chosen.id});},active||!chosen,"benchmark-start"),btn(benchWords("停止测试","Stop"),()=>tell("benchmark-stop"),!active,"benchmark-stop")),b.error&&el("p",{class:"bench-note"},benchWords("当前仍忙或模型未就绪，请结束当前任务后重试。","Agent is busy or not ready. Finish its task and retry."))),
+      el("div",{class:"bench-controls"},btn(benchWords("开始本项","Run selected"),()=>{view.benchRun=null;benchmarkCopy=false;tell("benchmark-start",{id:chosen.id});},active||!chosen,"benchmark-start"),btn(benchWords("一键自动测试 ","Auto-run ")+`(${filtered.length})`,()=>{view.benchRun=null;benchmarkCopy=false;tell("benchmark-suite-start",{scope});},active||!filtered.length,"benchmark-suite-start"),btn(benchWords("停止测试","Stop"),()=>tell("benchmark-stop"),!active,"benchmark-stop")),b.error&&el("p",{class:"bench-note"},b.error==="artifact_dir"?status(b.error):benchWords("当前仍忙或模型未就绪，请结束当前任务后重试。","Agent is busy or not ready. Finish its task and retry."))),
+    suitePanel,
     el("div",{class:"bench-detail"},el("div",{class:"bench-top"},el("strong",{},benchWords("运行记录","Runs")," · ",b.verified?`${b.passed}/${b.verified} ${benchWords("通过","passed")}`:benchWords("待验收","Unverified")),runs.length?select:el("span",{class:"bench-note"},benchWords("尚未运行","Not run"))),
       el("div",{class:"bench-dash"},metric(benchWords("总用时","Total"),t(r?.elapsed_ms)),metric(benchWords("首响应","First response"),t(m.first_response_ms)),metric(benchWords("请求次数","Requests"),m.requests??"—"),metric(benchWords("动作数","Steps"),m.steps??"—"),metric(benchWords("响应 P90","Response P90"),t(m.response_p90_ms)),metric(benchWords("动作 P90","Step P90"),t(m.step_p90_ms)),metric(benchWords("响应均值","Mean response"),t(m.response_mean_ms)),metric(benchWords("动作均值","Mean step"),t(m.step_mean_ms)),metric(benchWords("屏幕等待合计","Screen waits"),t(m.screen_wait_total_ms))),
       r&&el("p",{},status(r.status)," · ",r.model," · ",r.speed," · ",r.parallel||"default"," · ",benchWords("人工介入 ","Takeovers ")+(r.interventions||0),r.truncated?benchWords(" · 记录达到上限"," · record limit"):""),
+      assessment&&el("div",{class:"group",id:"benchmark-assessment"},el("strong",{},status(assessment.status)," ",`${assessment.passed}/${assessment.total}`),el("p",{class:"bench-note"},benchWords("客观失分 ","Failed points ")+assessment.failed," / ",benchWords("待核验 ","Unverified ")+assessment.unverified),(assessment.checks||[]).map(c=>el("p",{class:"bench-note"},c.result==="pass"?"✓ ":c.result==="fail"?"✗ ":"? ",c.label,"：",c.detail))),
       el("div",{class:"bench-controls"},btn(benchWords("人工通过","Pass (manual)"),()=>tell("benchmark-verdict",{index:r.index,pass:true}),!r||r.status==="running","benchmark-pass"),btn(benchWords("人工失败","Fail (manual)"),()=>tell("benchmark-verdict",{index:r.index,pass:false}),!r||r.status==="running","benchmark-fail"),btn(benchmarkCopy?benchWords("已复制","Copied"):benchWords("复制 JSON 报告","Copy JSON report"),()=>tell("benchmark-copy"),!runs.length,"benchmark-copy")),
       r&&el("p",{class:"bench-note"},r.verdict==null?benchWords("通过率只统计人工验收，不把模型的完成声明当成功。","Only manual verification counts as a pass."):r.verdict?benchWords("人工验收：通过","Manual: pass"):benchWords("人工验收：失败","Manual: fail")),
       el("div",{class:"bench-timeline",id:"benchmark-timeline"},[...requests,...rows].join("\n")||benchWords("逐请求和逐动作记录将在这里出现。","Requests and desktop steps appear here.")),

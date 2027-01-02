@@ -11,6 +11,7 @@ use crate::glow::{self, Neon};
 use crate::key::Safe;
 use crate::overlay::{Bar, Pointer, Press, StopButton, free_part, scaling};
 use crate::trouble::Trouble;
+use crate::input_prediction::{Context as PredictionContext, Failure as PredictionFailure, History as PredictionHistory, Status as PredictionStatus};
 use crate::type_box::{self, Room, Said, Size, Sizes, TypeBox};
 use crate::ui::{Face, Front, TO_CONFIRM, t};
 use anyhow::{Context, Result};
@@ -380,6 +381,36 @@ impl State {
         let since = |at: &Instant| now.saturating_duration_since(*at).as_secs_f32() - PRESSED_FOR.as_secs_f32();
         self.stopped.as_ref().map(|s| since(&s.0) / 0.3).filter(|p| (0.0..1.0).contains(p)).map_or(0.0, |p| (std::f32::consts::PI * p).sin())
     }
+}
+
+/// Classify only an actual agent/UI status; no inferred emotion or unsupported
+/// claim of an error when the task is merely waiting. Kept separate from the
+/// model and never reads the visible desktop.
+fn prediction_status(state: &State, now: Instant) -> PredictionStatus {
+    use PredictionFailure as F;
+    use PredictionStatus as S;
+    let f = &state.face;
+    if f.question.is_some() { return S::Confirm; }
+    if let Some((x, _)) = state.trouble.filter(|t| now.saturating_duration_since(t.1) <= Duration::from_secs(120)) {
+        return S::Error(match x {
+            Trouble::Key(_) | Trouble::Login => F::Credentials,
+            Trouble::Money(_) | Trouble::Used => F::Quota,
+            Trouble::Busy(_) => F::Busy,
+            Trouble::Offline => F::Network,
+            Trouble::Unreachable(_) => F::Service,
+            Trouble::Quiet(_) => F::Timeout,
+            Trouble::Silent | Trouble::NoMic => F::Microphone,
+            Trouble::Unfit | Trouble::Region(_) => F::Unfit,
+            Trouble::Lost => F::Lost,
+            Trouble::Budget => F::Budget,
+        });
+    }
+    if f.lost { return S::VoiceDisconnected; }
+    if let Some(bar) = f.bar.as_ref().filter(|b| b.stop) {
+        if bar.text == "等待用户操作" { return S::WaitingUser; }
+        return if bar.moves { S::Running } else { S::WaitingUnknown };
+    }
+    if state.stopped.as_ref().is_some_and(|s| now.saturating_duration_since(s.0) <= Duration::from_secs(120)) { S::Stopped } else { S::Idle }
 }
 
 /// The bar says it at more length, for those who read it in the terminal as well.
@@ -1237,9 +1268,11 @@ enum Cmd {
     Hint(String),
     Pressed(Press),
     /// What the user types needs so much room, the first letter is there, and what they have typed.
-    Room(Room),
-    Begun,
-    Typed(Option<String>),
+    Room(u64, Room),
+    Begun(u64),
+    Typed(u64, Option<String>),
+    Prediction { session: u64, revision: usize, note: String, append: bool },
+    PredictionEnabled(bool),
     Hide(bool),
     /// It comes from here on the desktop, so large: middle and side of its picture.
     From((f32, f32), f32),
@@ -1295,6 +1328,10 @@ impl Ball {
 
     pub fn engine(&self, e: Engine) {
         let _ = self.0.send(Cmd::Engine(e));
+    }
+
+    pub fn prediction(&self, enabled: bool) {
+        let _ = self.0.send(Cmd::PredictionEnabled(enabled));
     }
 
     pub fn pointer(&self, size: u32, rest: Duration) {
@@ -1415,6 +1452,15 @@ struct Stage {
     /// The words as pictures: text, note, and those on the buttons.
     drawn: Vec<(Picture, [f32; 2])>,
     typing: Option<TypeBox>,
+    /// Session-local only. Never keeps user text, only recognized app and safe phrase indices.
+    prediction_history: PredictionHistory,
+    prediction_enabled: bool,
+    typing_session: u64,
+    prediction_note: String,
+    prediction_revision: usize,
+    prediction_append: bool,
+    prediction_shown: Option<usize>,
+    prediction_in_layout: bool,
     /// It has opened by itself, and nothing has been typed yet; and since when it could.
     offered: bool,
     turn: Option<Instant>,
@@ -1469,6 +1515,14 @@ impl Stage {
             strip: None,
             drawn: vec![],
             typing: None,
+            prediction_history: PredictionHistory::default(),
+            prediction_enabled: true,
+            typing_session: 0,
+            prediction_note: String::new(),
+            prediction_revision: 0,
+            prediction_append: false,
+            prediction_shown: None,
+            prediction_in_layout: false,
             offered: false,
             turn: None,
             over: false,
@@ -1505,6 +1559,7 @@ impl Stage {
                 unsafe { DispatchMessageW(&m) };
             }
             if let Some((x, y, right)) = PRESSED.take() {
+                if !right && self.click_prediction(x, y, now) { continue; }
                 match self.buttons.at(x, y) {
                     Some(Press::Ball) if !right => self.grab(true),
                     Some(p) => self.on(Cmd::Pressed(if right { Press::Menu } else { p })),
@@ -1515,6 +1570,7 @@ impl Stage {
             }
             self.follow();
             self.offer();
+            if let Some(box_) = &self.typing { box_.context(self.prediction_context(now)); }
             self.settle();
             self.hover();
             self.draw();
@@ -1571,7 +1627,17 @@ impl Stage {
                 if matches!(f, Front::Face(_)) && self.state.engine == Engine::Starting {
                     self.state.engine = Engine::On;
                 }
+                if self.prediction_enabled && let Front::Face(face) = &f && let Some(bar) = &face.bar {
+                    self.prediction_history.observe_topic(&bar.text);
+                }
                 self.state.told(f);
+            }
+            Cmd::PredictionEnabled(enabled) => {
+                self.prediction_enabled = enabled;
+                if !enabled {
+                    self.prediction_history = PredictionHistory::default();
+                    self.clear_prediction();
+                }
             }
             Cmd::Engine(e) => {
                 if e != Engine::On {
@@ -1637,25 +1703,35 @@ impl Stage {
                 }
                 (self.wish)(what.map_or(Wish::Press(p), |x| Wish::Mend(x.0)));
             }
-            Cmd::Room(r) => {
+            Cmd::Room(session, r) if session == self.typing_session && self.typing.is_some() => {
                 if let Some(was) = self.state.typing.replace(r) {
                     self.wobbled = Some((now, r.wide != was.wide));
                 } else {
                     self.state.typing = None;
                 }
             }
-            Cmd::Begun => {
+            Cmd::Begun(session) if session == self.typing_session && self.typing.is_some() => {
                 if std::mem::take(&mut self.offered) {
                     (self.wish)(Wish::Writes);
                 }
             }
-            Cmd::Typed(line) => {
+            Cmd::Typed(session, line) if session == self.typing_session && self.typing.is_some() => {
                 self.stop_typing();
                 self.state.typed = line.is_some().then_some(!self.state.face.yours);
                 if let Some(line) = line {
+                    if self.prediction_enabled { self.prediction_history.record(&line); }
                     (self.wish)(Wish::Line(line));
                 }
             }
+            Cmd::Prediction { session, revision, note, append } if session == self.typing_session && self.typing.is_some() && self.prediction_enabled => {
+                self.prediction_note = note;
+                self.prediction_revision = revision;
+                self.prediction_append = append;
+                self.prediction_shown = None;
+                self.prediction_in_layout = false;
+                self.rests = false; // acknowledge a newly evaluated revision even if its words are unchanged
+            }
+            Cmd::Room(..) | Cmd::Begun(_) | Cmd::Typed(..) | Cmd::Prediction { .. } => {}
             Cmd::Quit => {}
         }
     }
@@ -1664,6 +1740,9 @@ impl Stage {
         if self.state.typing.is_some() || self.state.engine != Engine::On {
             return;
         }
+        self.typing_session = self.typing_session.wrapping_add(1);
+        self.clear_prediction();
+        let session = self.typing_session;
         let own = self.own.clone();
         let hint = if self.state.face.live && self.state.face.mic { t("说话或输入", "Talk or type") } else { t("输入", "Type") };
         let k = self.k;
@@ -1672,24 +1751,60 @@ impl Stage {
         let at = ((self.slot.left(self.screen, k, short) + WORDS * k) as i32, self.screen[1] + ((TOP + 12.0) * k) as i32);
         let said = move |s| {
             let _ = own.send(match s {
-                Said::Room(r) => Cmd::Room(r),
-                Said::Begun => Cmd::Begun,
-                Said::Line(l) => Cmd::Typed(l),
+                Said::Room(r) => Cmd::Room(session, r),
+                Said::Begun => Cmd::Begun(session),
+                Said::Line(l) => Cmd::Typed(session, l),
+                Said::Predicted { revision, note, append } => Cmd::Prediction { session, revision, note, append },
             });
         };
-        match type_box::open(at, sizes, hint, said) {
+        match type_box::open(at, sizes, hint, self.prediction_context(Instant::now()), said) {
             Ok((b, room)) => (self.typing, self.state.typing) = (Some(b), Some(room)),
             Err(e) => self.state.told(Front::Note(format!("{e:#}"))),
         }
     }
 
+    fn prediction_context(&self, now: Instant) -> PredictionContext {
+        PredictionContext { enabled: self.prediction_enabled, english: t(false, true), history: self.prediction_history, status: prediction_status(&self.state, now) }
+    }
+
+    fn clear_prediction(&mut self) {
+        self.prediction_note.clear();
+        self.prediction_append = false;
+        self.prediction_shown = None;
+        self.prediction_in_layout = false;
+    }
+
+    /// Only the visibly displayed suggestion (not a status/agent reply) accepts
+    /// a click. The edit thread checks the exact revision and draft again.
+    fn click_prediction(&self, x: i32, y: i32, now: Instant) -> bool {
+        if !self.prediction_in_layout || !self.prediction_append || self.prediction_shown != Some(self.prediction_revision) { return false; }
+        let Some(box_) = &self.typing else { return false; };
+        let ((left, top), (wide, high)) = self.place(now);
+        let [nx, ny, nw, _] = self.layout.note_at;
+        let suggestion = self.prediction_note.split('\n').next().unwrap_or_default();
+        let (sw, sh) = self.d2.text(suggestion, FONT * self.k, nw * self.k);
+        let (x, y) = ((x as f32 - left) / self.k, (y as f32 - top) / self.k);
+        if x >= nx && x <= (nx + sw / self.k + 2.0).min(wide) && y >= ny && y <= (ny + sh / self.k).min(high) {
+            box_.accept(self.prediction_revision);
+            true
+        } else { false }
+    }
+
     fn stop_typing(&mut self) {
         (self.typing, self.state.typing, self.offered) = (None, None, false);
+        self.clear_prediction();
     }
 
     /// Whoever types goes on typing: once what they wanted is over the box opens again by itself, with the focus. It goes as soon as there is work
     /// to do that did not come from there, for that needs the keyboard.
     fn offer(&mut self) {
+        // Automated benchmark cases submit their own instructions. Never
+        // steal focus with the automatic follow-up box between cases.
+        if crate::operation_benchmark::suite_active() {
+            self.turn=None;
+            if self.offered {self.stop_typing();}
+            return;
+        }
         let (now, f) = (Instant::now(), &self.state.face);
         if self.offered && (f.hears || f.question.is_some() || !f.yours && f.bar.as_ref().is_some_and(|b| b.stop)) {
             return self.stop_typing();
@@ -1828,7 +1943,7 @@ impl Stage {
     fn settle(&mut self) {
         let now = Instant::now();
         // it is not in two places
-        let Some(look) = self.state.look(now).filter(|_| self.comes.is_none()) else {
+        let Some(mut look) = self.state.look(now).filter(|_| self.comes.is_none()) else {
             if self.look.take().is_some() {
                 self.stop_typing();
                 self.glass.hide();
@@ -1839,6 +1954,24 @@ impl Stage {
             }
             return;
         };
+        let prediction_was_in_layout = std::mem::replace(&mut self.prediction_in_layout, false);
+        if look.typing.is_some() && !self.prediction_note.is_empty() {
+            let mut with = look.clone();
+            with.note = if look.note.is_empty() { self.prediction_note.clone() } else { format!("{}\n{}", self.prediction_note, look.note) };
+            // Do not cover content beyond the work area if the editor already
+            // fills the screen; suppressed suggestions are not Tab-active.
+            let fits = prediction_was_in_layout && self.look.as_ref() == Some(&with) || {
+                let l = layout(&with, &self.d2, self.k);
+                (l.h + TOP + GAP) * self.k <= self.screen[3] as f32 && (l.w + 2.0 * GAP) * self.k <= self.screen[2] as f32
+            };
+            if fits {
+                look = with;
+                self.prediction_in_layout = true;
+            }
+        }
+        if !self.prediction_in_layout && let Some(revision) = self.prediction_shown.take() && let Some(box_) = &self.typing {
+            box_.shown(revision, false);
+        }
         // the hook finds out what is pressed, but it is only there while the work is; and while the user types it leaves the strip alone, so
         // what is pressed beside the text would go through to the window behind
         self.glass.take_clicks(self.state.engine != Engine::On || look.typing.is_some());
@@ -1907,7 +2040,15 @@ impl Stage {
             return;
         }
         let (p, at) = self.picture(&look, now);
-        let _ = self.glass.show(&p, at, 1.0);
+        if self.glass.show(&p, at, 1.0).is_ok()
+            && self.prediction_in_layout && self.prediction_append
+            && self.prediction_shown != Some(self.prediction_revision) && self.ink.at(now) >= 0.8
+            && self.high.at(now) >= self.layout.h - 1.0 && self.wide.at(now) >= self.layout.w - 1.0
+            && let Some(box_) = &self.typing
+        {
+            box_.shown(self.prediction_revision, true);
+            self.prediction_shown = Some(self.prediction_revision);
+        }
     }
 
     /// What the user is asked stands beside our pointer as well, for that is where they are looking.

@@ -4085,6 +4085,39 @@ async fn operation_benchmark_runs_the_normal_agent_and_records_steps() {
     assert_eq!(run["steps"][0]["status"],"done");
     assert!(run["total_ms"].is_u64());
     assert!(run["metrics"]["first_response_ms"].is_u64());
+
+    // A queue uses the same input path as a normal request. The fixture writes
+    // only the known output as test evidence; no system mouse is touched.
+    use crate::operation_benchmark::{self as bench,Scope};
+    r.a.on(Ev::BenchmarkSuite(Scope::Standard));
+    r.a.advance_benchmark_suite(Instant::now()+Duration::from_secs(1));
+    assert!(r.a.benchmark_suite && r.a.benchmark_measuring);
+    let j=bench::snapshot();let run=j["runs"].as_array().unwrap().last().unwrap();
+    assert_eq!(run["case"],1);assert!(r.a.task.heard.contains("square.txt"));assert_eq!(r.a.task.parallel,crate::parallel_choice::Mode::Serial);
+    let root=std::path::PathBuf::from(j["suite"]["artifact_dir"].as_str().unwrap());
+    let dir=std::path::PathBuf::from(run["artifact_dir"].as_str().unwrap());
+    std::fs::write(dir.join("square.txt"),(1..=20).map(|i|format!("{i},{}\n",i*i)).collect::<String>()).unwrap();
+    let first_task=r.a.task.id;
+    let id=r.flight();r.reply(id,Action::Click{x:200,y:200});r.done(true);
+    let id=r.flight();r.answers(id,vec![Action::Done]);
+    assert_eq!(bench::snapshot()["suite"]["current_case"],1);
+    let settled=Instant::now()+Duration::from_secs(1);
+    r.a.advance_benchmark_suite(settled);
+    assert_eq!(bench::snapshot()["suite"]["auto_pass"],1);
+    r.a.advance_benchmark_suite(settled+Duration::from_secs(1));
+    let report=bench::snapshot();
+    assert_eq!(report["suite"]["current_case"],2,"next built-in prompt was automatically submitted");
+    assert_eq!(report["suite"]["auto_pass"],1);
+    assert_ne!(r.a.task.id,first_task);
+    assert!(r.a.task.heard.contains("folders.zip"));
+    let id=r.flight();
+    r.reply(id,Action::AskConfirm{what:"fixture requires consent".into(),then:vec![Action::Click{x:50,y:50}]});
+    assert!(!r.a.benchmark_suite);
+    let report=bench::snapshot();assert_eq!(report["suite"]["reason"],"approval_required");
+    assert_eq!(report["suite"]["entries"][2]["status"],"not_run");
+    r.a.advance_benchmark_suite(Instant::now()+Duration::from_secs(2));
+    assert!(!bench::suite_active()&&r.a.flights.is_empty());
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[tokio::test]
