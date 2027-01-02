@@ -12,3 +12,5 @@ The catalog design takes inspiration from [DeskDive](https://github.com/lymvista
 - Existing model-list integration tests: synthetic HTTP services, real requests, capability filtering, pagination and error handling.
 - Settings UI flow: verify catalog filtering, search, empty state, template selection, no network on selection, fetch and model selection, probe then use, origin changes clearing typed credentials, documentation link allowlist, and saved provider switching.
 - Live third-party services require their own authorized key and a compatible vision/tool-calling or transcription model. No paid API is called by browsing the catalog. A successful local fixture test is not evidence every cloud provider works.
+
+Brand marks are bundled as offline SVGs with attribution in [provider-logos.md](third-party/provider-logos.md). The compact list and saved-provider row use the original marks, not generated avatars; unknown user-defined endpoints use a neutral server symbol.

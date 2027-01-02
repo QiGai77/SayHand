@@ -50,6 +50,9 @@ talk:{mode:'key',name:'F8',key:'f8',mic:'',mics:['Fixture']},prefs:{lines:[],mos
  await page.locator('#tab-custom').click(); await page.locator('#add').click();
  await page.locator('#provider-list').waitFor();
  assert.equal(await page.locator('.provider-tile').count(),presets.length);
+ assert.equal(await page.locator('.provider-tile .provider-mark img').count(),presets.length);
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('.provider-tile .provider-mark img')).every(img=>img.complete && img.naturalWidth>0 && img.src.startsWith('data:image/svg+xml;base64,')));
+ assert.equal(await page.locator('.provider-tile .provider-mark').evaluateAll(nodes=>nodes.filter(n=>n.textContent.trim()).length),0);
  await page.screenshot({path:path.join(out,'sayhand-catalog-zh.png')});
  const footer=await page.locator('#custom-endpoint').boundingBox();assert(footer.y+footer.height<=672);
  await page.locator('#filter-local').click();assert.equal(await page.locator('.provider-tile').count(),4);
@@ -60,6 +63,7 @@ talk:{mode:'key',name:'F8',key:'f8',mic:'',mics:['Fixture']},prefs:{lines:[],mos
  assert.equal(await page.locator('#c-url').inputValue(),'http://127.0.0.1:1234/v1/chat/completions');
  assert.equal(await page.locator('#c-key').inputValue(),'');
  let m=await page.evaluate(()=>window.fixtureMessages);assert.equal(m.filter(x=>['models','test','use'].includes(x.do)).length,0);
+ await page.locator('.provider-banner .provider-mark img').waitFor();
  await page.screenshot({path:path.join(out,'sayhand-provider-setup.png')});
  await page.locator('#fetch-models').click();await page.getByText('获取到 2 个模型').waitFor();
  await page.locator('#c-model').click();await page.getByText('fixture-vision-b',{exact:true}).click();
@@ -69,6 +73,7 @@ talk:{mode:'key',name:'F8',key:'f8',mic:'',mics:['Fixture']},prefs:{lines:[],mos
  m=await page.evaluate(()=>window.fixtureMessages);
  assert(m.some(x=>x.do==='test'&&x.model==='fixture-vision-b'&&x.url==='http://127.0.0.1:1234/v1/chat/completions'));
  assert(m.some(x=>x.do==='use'&&x.model==='fixture-vision-b'));
+ await page.locator('#s-fixture-local .provider-mark img').waitFor();
  await page.screenshot({path:path.join(out,'sayhand-provider-connected.png')});
  await page.locator('#add').click();await page.locator('#provider-search').fill('OpenRouter');await page.locator('#preset-openrouter').click();await page.locator('#c-key').fill('synthetic-secret-for-test');
  await page.locator('#c-url').fill('https://another.example/v1/chat/completions');assert.equal(await page.locator('#c-key').inputValue(),'');
@@ -92,6 +97,6 @@ talk:{mode:'key',name:'F8',key:'f8',mic:'',mics:['Fixture']},prefs:{lines:[],mos
  const smallFooter=await page.locator('#custom-endpoint').boundingBox();assert(smallFooter.y+smallFooter.height<=672 && smallFooter.x+smallFooter.width<=360);
  await page.screenshot({path:path.join(out,'sayhand-catalog-en-narrow.png')});
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
- console.log(JSON.stringify({status:'PASS',templates:presets.length,speech:presets.filter(p=>p.hear).length,network_requests:requests.length,page_errors:errors,artifacts:out,tests:['role catalog','filter','search','prefill','explicit fetch','model selection','test/use bridge','key origin clearing','allowlisted docs','footer within view']}));
+ console.log(JSON.stringify({status:'PASS',templates:presets.length,speech:presets.filter(p=>p.hear).length,network_requests:requests.length,page_errors:errors,artifacts:out,tests:['offline brand SVGs','role catalog','filter','search','prefill','explicit fetch','model selection','test/use bridge','key origin clearing','allowlisted docs','footer within view']}));
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});
