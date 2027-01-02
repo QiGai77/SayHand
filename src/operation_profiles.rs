@@ -19,7 +19,7 @@ pub enum Selection {
 }
 
 const WINDOWS: &str = include_str!("../defaults/operation-profiles/windows.md");
-const BLENDER: &str = include_str!("../defaults/operation-profiles/blender.md");
+const BLENDER: &str = "Verify Object Mode and Edit Mode, viewport focus, selection, units and exact dimensions. Check non-manifold geometry when required. The optional Blender modeling skill supplies its shortcut list.";
 const KICAD: &str = include_str!("../defaults/operation-profiles/kicad.md");
 const SCHEMATIC: &str = include_str!("../defaults/operation-profiles/schematic.md");
 const PCB: &str = include_str!("../defaults/operation-profiles/pcb.md");

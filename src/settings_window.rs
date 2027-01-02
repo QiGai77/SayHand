@@ -707,6 +707,17 @@ impl Window {
                     self.say(&json!({"say": "unsaved"}));
                 }
             }
+            "skill-save" | "skill-enable" | "skill-delete" if self.which==Which::First => {
+                let done=crate::operation_skills::Store::usual().context("技能目录不可用").and_then(|store|match s("do") {
+                    "skill-save"=>store.save(m["id"].as_str().filter(|v|!v.is_empty()),s("name"),s("scope"),s("text")),
+                    "skill-enable"=>store.enable(s("id"),m["enabled"].as_bool().context("缺少开关状态")?),
+                    _=>store.delete(s("id")),
+                });
+                match done {
+                    Ok(book)=>self.say(&json!({"say":"skill-result","ok":true,"kind":s("do"),"skills":book.rows()})),
+                    Err(e)=>self.say(&json!({"say":"skill-result","ok":false,"kind":s("do"),"error":format!("{e:#}")})),
+                }
+            }
             "clear-workflows" => {
                 if let Err(e) = self.app.accounts().clear_workflows() {
                     complain(&format!("{e:#}"));

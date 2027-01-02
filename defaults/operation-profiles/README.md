@@ -1,6 +1,6 @@
 # Bundled desktop operation playbooks
 
-The five Markdown guides and additional Blender task-specific reference packs are bundled with the executable. The agent selects a small guide locally and appends it to its existing screen request. They are advisory only; neither the guides nor their app classifier dispatch input.
+The bundled operation guides and the new user-managed skill list are advisory UI assistance. The agent selects a small guide locally and appends it to its existing screen request. They are advisory only; neither the guides nor their app classifier dispatch input.
 
 Default shortcuts are based on the official manuals; keyboard mappings, editions and localized menus vary. Verify the live UI rather than assuming a version or remapping. Relevant references:
 
@@ -13,19 +13,11 @@ Default shortcuts are based on the official manuals; keyboard mappings, editions
 
 The same current-screen checks and configured confirmations still apply. A recognized engineering foreground also pins subsequent batched keystrokes to the original window; if a different native dialog/window gets focus, the executor refuses that step and requests fresh evidence. No automation scripts, old pointer coordinates or remembered permissions are used. A native dialog that remains within the same window may still change focus internally, so the model must stop at that boundary.
 
-## Blender precision workflow and full keymap reference
+## 技能 / Operation skills
 
-The built-in Blender guide prioritizes the native sequence with explicit mode/focus, units, pivot, exact transforms, one verified feature, duplication/array/mirror, and final geometric checks. Context-specific packs cover plates, holes/Boolean, symmetric flanges, dual-ear brackets, gears, topology, UV, nodes/material, animation, sculpt/curves/render. New relevant task keywords attach at most two packs (bounded to 2,600 bytes); the main guide is sent only on a new context or profile change. No extra model call, screen request, network access or script execution is introduced. The catalogue is **not** dumped into every model prompt.
+Settings → 技能 (Skills) → 新增技能 (Add skill). Give it a name, software/application keyword or `all`, and short reusable native UI guidance. Existing custom skills can be edited, enabled, disabled and deleted. The 150-entry Blender modeling guide is built in; it can be disabled or copied to a custom skill. Skill preferences are stored locally in the user's SayHand data directory and remain independent of workflow memory and chat history. They can be enabled for relevant software or a matching task keyword, and only the applicable enabled guidance is sent to the existing model request. It is ordinary advisory text, not authorization or executable code. Do not store keys, passwords, raw coordinates or scripts. No extra inference is made to select a skill.
 
-The separate [`blender/keymap.tsv`](blender/keymap.tsv) contains 3,472 unique factual factory-preset binding records, covering 3,016 entries in 4.5, 3,133 in 5.0, 3,182 in 5.1, 3,228 in 5.2 and 3,295 in 5.3. Every row identifies the supported version, keymap/editor/modal context, event, operator identifier and properties; it includes mouse, keyboard, gesture and tool-mode bindings. Default Left Select, Space Play, Immediate tool keys; user-edited keymaps, alternative industry preset, add-ons and platform remappings are **not** assumed. Exact source hashes and the reproducer are documented in [provenance](../../docs/third-party/blender-keymap.NOTICE.md). Use the local reference without an API key:
-
-```text
-sayhand.com blender-shortcuts "Mesh mesh.bevel" --version 5.3
-sayhand.com blender-shortcuts "view3d.view_axis NUMPAD_1" --version 4.5
-sayhand.com blender-shortcuts --all --version 5.3
-```
-
-The executor now recognizes `numpad0`–`numpad9`, `numpad_decimal`, `numpad_divide`, `numpad_plus`, `numpad_minus`, `numpad_multiply`, and `numpad_enter` with native virtual-key distinction from the top row and regular Enter. Some bindings (tablet/gesture/modal-specific) cannot be sent as keyboard alone; use verified UI controls instead. Do not turn NumLock on/off or change user keymap to force shortcuts. Actual end-to-end performance depends on version, keymap, agent/model and task. Measure using the built-in real Blender tasks, same model and scene and independently verify final geometry.
+The Blender skill contains 150 concise modeling entries grouped by mode and purpose, including numerical transforms, views, selection, extrude, bevel, Boolean, modifiers and basic checks. Default left-select keymap; confirm mode and visible menus if keymaps or versions differ. Source references include the official [default keymap](https://docs.blender.org/manual/en/4.5/interface/keymap/blender_default.html), [mesh editing](https://docs.blender.org/manual/en/4.5/modeling/meshes/editing/introduction.html) and [precision transforms](https://docs.blender.org/manual/en/4.5/scene_layout/object/editing/transform/control/precision.html) manuals. Native keypad names `numpad0`–`numpad9`, `numpad_decimal`, `numpad_divide`, `numpad_plus`, `numpad_minus`, `numpad_multiply`, `numpad_enter` use distinct Windows key events where applicable. Do not assume top-row digits are view keys or change user keymap/NumLock automatically.
 
 ## Reproducible checks
 

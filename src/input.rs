@@ -76,6 +76,18 @@ fn program_of(w: HWND) -> String {
     }
 }
 
+/// Local basename for a user-created application skill. Never send the path or
+/// title to the model; a race with foreground changes yields no match.
+pub fn real_app_stem(expected:u64)->Option<String>{
+    let w=unsafe{GetForegroundWindow()};
+    if expected==0 || w.0 as u64!=expected {return None;}
+    let path=program_of(w);
+    let name=path.rsplit(['\\','/']).next().unwrap_or_default();
+    let stem=name.strip_suffix(".exe").unwrap_or(name);
+    if stem.is_empty()||stem.len()>80||!stem.chars().all(|c|c.is_ascii_alphanumeric()||"-_ .".contains(c))||unsafe{GetForegroundWindow()}!=w{return None;}
+    Some(stem.into())
+}
+
 /// Identify only a known specialist foreground executable. Full path and title
 /// never leave the local classifier; a focus race yields no specialist.
 pub fn real_operation_profile(expected: u64) -> Option<crate::operation_profiles::Profile> {

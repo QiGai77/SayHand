@@ -299,6 +299,7 @@ fn chosen(id: &str, value: &str, cfg: &Config) -> Option<Lines> {
         ("pointer", "fast" | "slow") => line("mouse", "speed", value),
         ("lang", "zh" | "en") => line("app", "language", value),
         ("catalog-layout", "list" | "honeycomb") => line("app", "catalog_layout", value),
+        ("skills-master", "on" | "off") => vec![("model".into(),"operation_profiles",(value=="on").to_string())],
         ("mic", _) => line("audio", "microphone", value),
         (EAR, "live") => line("live", "model", GPT_LIVE),
         (EAR, "letters") => line("live", "model", ""),
@@ -453,6 +454,8 @@ impl Accounts {
             "rows": rows,
             "talk": {"mode": if cfg.always() { "open" } else { "key" }, "key": cfg.hotkeys.talk, "name": keys::pretty(&cfg.hotkeys.talk), "mic": mic, "mics": mics},
             "prefs": {"lines": memory::items(&self.preferences()), "most": memory::MOST, "log": Self::memory().is_ok_and(|m| m.any())},
+            "skills": crate::operation_skills::Store::usual().and_then(|s|s.read().ok()).unwrap_or_default().rows(),
+            "skills_master": cfg.model.operation_profiles,
             "workflows": Self::memory().ok().and_then(|m| m.workflows().list().ok()).unwrap_or_default().iter().map(|w| json!({"name": w.name, "steps": w.steps.len(), "items": w.steps})).collect::<Vec<_>>(),
         })
     }

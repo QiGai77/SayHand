@@ -14,7 +14,7 @@ mod audio;
 mod auth;
 mod ball;
 mod bench;
-mod blender_guide;
+mod operation_skills;
 mod by_words;
 mod capture;
 mod carry;
@@ -109,7 +109,6 @@ const HELP: &str = concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION"
   prompt           输出发给模型的提示词和工具定义
   mic              测量各麦克风的音量，不保存、不联网
   cursor           演示光标叠加层
-  blender-shortcuts [查询] [--version 5.3] [--all]  本地Blender默认键位参考（不联网）
   parallel-inspect <任务文件.json> --send-crops    并行分析指定屏幕区域（真实模型请求，仅发送指定截图区域，不控制鼠标键盘）
   annotate-demo    演示屏幕标注；--png <目录> 输出为图片
   bench <targets.json> <图片目录> [--limit <n>]    测量点击命中率和延迟，产生费用
@@ -756,16 +755,6 @@ fn main() -> Result<()> {
 async fn command(mut args: Args) -> Result<()> {
     if args.flag("--help") || args.flag("-h") {
         println!("{HELP}");
-        return Ok(());
-    }
-    if args.rest.first().is_some_and(|a| a == "blender-shortcuts") {
-        args.rest.remove(0);
-        let all = args.flag("--all");
-        let version = args.value("--version")?;
-        if let Some(v)=version.as_deref() && !blender_guide::supported(v) { bail!("版本参考支持 4.5、5.0、5.1、5.2、5.3"); }
-        if all && version.is_none() && args.rest.is_empty() { print!("{}", blender_guide::all()); return Ok(()); }
-        let query=args.rest.join(" ");
-        for row in blender_guide::lookup(&query,version.as_deref(),if all {usize::MAX}else{80}) { println!("{row}"); }
         return Ok(());
     }
     disable_quick_edit();

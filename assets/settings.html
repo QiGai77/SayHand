@@ -296,6 +296,8 @@ button.row:active kbd,.keys.new kbd{transform:translateY(1.5px);box-shadow:inset
 /* the window with the advanced settings: what belongs to the model at work on the left, what counts for all of them on the right */
 main.advanced{display:grid;grid-template-columns:336px minmax(0,1fr);column-gap:52px;align-content:start;padding:8px 40px 24px}
 main.advanced>header{display:none}
+.skill-row{display:flex;align-items:center;gap:8px;min-height:64px;border-bottom:1px solid var(--line);padding:5px 0}.skill-info{flex:1;min-width:0;text-align:left;display:grid;gap:4px;color:inherit;cursor:pointer}.skill-info b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.skill-info small{font-size:12px;color:var(--sub)}.skill-switch{padding:5px 10px;min-width:55px;border-radius:20px;border:1px solid var(--line);font-size:12px;background:var(--soft);color:var(--sub);cursor:pointer}.skill-switch[aria-pressed=true]{background:#e6f0e8;color:#355b42;border-color:#b9d1bd}.skill-form{display:grid;gap:10px;min-height:0;overflow:auto}.skill-form label{display:grid;gap:5px;font-size:13px;color:var(--sub)}.skill-form input,.skill-form textarea{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft);color:var(--ink);font:inherit;width:100%;box-sizing:border-box}.skill-form textarea{min-height:190px;resize:vertical;line-height:1.5}.skill-preview{white-space:pre-wrap;overflow:auto;background:var(--soft);border-radius:12px;padding:12px;font-size:13px;line-height:1.5;overflow-wrap:anywhere;max-height:340px}.skill-error{color:#b33b30;font-size:12px;line-height:1.45}.skill-count{font-size:11px;color:var(--sub);text-align:right}.skill-add{margin:8px 0;align-self:start;}.skill-scope{display:flex;gap:6px;flex-wrap:wrap}.skill-scope button{font-size:12px;padding:4px 9px;border:1px solid var(--line);border-radius:14px;background:white;cursor:pointer}
+
 .bench-page{grid-column:1/-1;min-width:0;display:grid;grid-template-columns: minmax(250px, .85fr) minmax(0,1.15fr);gap:20px;padding:8px 0 22px}
 .bench-top{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px}.bench-top h2{margin:0;font-size:20px;letter-spacing:-.03em}.bench-note{font-size:12px;color:#767476;line-height:1.55}.bench-list{display:grid;gap:5px;max-height:330px;overflow:auto;padding:1px}.bench-task{display:flex;align-items:center;text-align:left;gap:10px;border:1px solid #e7e5e5;border-radius:10px;background:#fff;padding:10px;cursor:pointer;color:#35343a}.bench-task[aria-pressed=true]{border-color:#7b8d86;background:#f1f5f2}.bench-level{font:600 11px/1.8 monospace;color:#485b50;background:#e9efea;padding:0 7px;border-radius:6px;white-space:nowrap}.bench-dash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}.bench-metric{background:#f6f6f5;border-radius:10px;padding:10px 8px;min-width:0}.bench-metric b{font-size:16px;font-variant-numeric:tabular-nums;display:block;white-space:nowrap}.bench-metric small{font-size:11px;color:#737377}.bench-controls{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.bench-controls button:disabled{opacity:.45}.bench-timeline{max-height:180px;overflow:auto;background:#f8f8f7;padding:8px;border-radius:9px;font:11px/1.65 monospace;white-space:pre-wrap;overflow-wrap:anywhere}.bench-kicker{font:11px monospace;letter-spacing:.04em;color:#626b66}.bench-detail{min-width:0}.bench-detail p{margin:8px 0;line-height:1.55;font-size:13px}.bench-select{max-width:100%;padding:5px;border:1px solid #ddd;border-radius:6px;font-size:12px;font-family:inherit;}
 
@@ -1362,6 +1364,7 @@ const PAGES = {
       el("div", { class: "rows group" }, speaks(choice(ways())), speaks(hotkey()), speaks(micRow())),
       el("div", { class: "rows group" },
         state.prefs && el("button", { class: "row", id: "prefs", onclick: () => move({ page: "prefs" }) }, el("span", {}, w("prefs")), el("span", { class: "note" }, state.prefs.lines.length || ""), icon("more")),
+        el("button",{class:"row",id:"skills",onclick:()=>move({page:"skills",skillError:"",skillDelete:""})},el("span",{},benchWords("技能","Skills")),el("span",{class:"note"},(state.skills||[]).filter(x=>x.enabled).length||""),icon("more")),
         state.rows.filter((r) => r.id === "pointer").map((r) => choice(r)),
         el("div", { class: "row" }, el("span", { class: "fill", style: "flex:1" }, w("language")), seg(langs()))),
       el("div", { class: "foot" }, sure("reset", "resetSure", "restore", () => { tell("reset"); say(w("restored")); }) || [text(w("reset"), () => move({ sure: "reset" }), { id: "reset" }), text(w("advanced"), () => tell("advanced"), { id: "advanced" }), version(), text(w("agent"), () => { tell("agent"); say(w("copied")); draw(); }, { id: "agent" })]),
@@ -1453,6 +1456,37 @@ const PAGES = {
       el("div", { class: "foot", style: "margin-top:14px" }, sure("clear-prefs", "sureP", "clear", () => { state.prefs.lines = []; tell("prefs", { now: [] }); }) || sure("clear-log", "sureL", "clear", () => { p.log = false; tell("forget"); }) || [p.lines.length > 0 && text(w("clearPrefs"), () => move({ sure: "clear-prefs" }), { id: "clear-prefs" }), el("span", { style: "flex:1" }), p.log && text(w("clearLog"), () => move({ sure: "clear-log" }), { id: "clear-log" })]),
     ];
   },
+  skills: () => {
+    const all=state.skills||[];
+    const newSkill=()=>move({page:"skill-edit",skillError:"",skillBusy:false,skillDraft:{id:"",name:"",scope:"all",text:""}});
+    const show=(skill)=>move({page:"skill-detail",skillId:skill.id,skillError:"",skillDelete:""});
+    const type=s=>s.builtin?benchWords("内置","Built-in"):benchWords("自定义","Custom");
+    return [el("h1",{},benchWords("技能","Skills")),el("p",{class:"note1"},benchWords("为特定软件添加可复用的操作指南。启用后按任务自动使用，不运行脚本或绕过确认。","Add reusable app-specific guidance. Enabled skills apply automatically; they do not run scripts or bypass confirmations.")),
+      state.skills_master===false&&el("div",{},el("p",{class:"skill-error"},benchWords("操作指南总开关已关闭。开启后技能才会参与任务。","Operation guides are off globally. Enable them to use skills.")),el("button",{class:"pill",id:"skills-master",onclick:()=>tell("set",{id:"skills-master",value:"on"})},benchWords("开启技能","Enable skills"))),
+      el("button",{id:"skill-new",class:"go skill-add",onclick:newSkill},benchWords("新增技能","Add skill")),
+      el("div",{class:"rows many"},all.length?all.map(skill=>el("div",{class:"skill-row"},el("button",{class:"skill-info",id:"skill-open-"+skill.id,onclick:()=>show(skill)},el("b",{},skill.name),el("small",{},type(skill)," · ",skill.scope==="all"?benchWords("通用","General"):skill.scope," · ",skill.entries,benchWords(" 条"," entries"))),
+        el("button",{class:"skill-switch",id:"skill-toggle-"+skill.id,"aria-pressed":String(skill.enabled),onclick:()=>tell("skill-enable",{id:skill.id,enabled:!skill.enabled})},skill.enabled?benchWords("启用","On"):benchWords("关闭","Off")))):el("p",{class:"note1"},benchWords("暂无技能","No skills"))),view.skillError&&el("p",{class:"skill-error"},view.skillError)];
+  },
+  "skill-detail": () => {
+    const s=(state.skills||[]).find(v=>v.id===view.skillId);
+    if(!s)return [el("h1",{},benchWords("技能不存在","Skill not found")),go(w("back"),()=>move({page:"skills"}))];
+    const edit=()=>move({page:"skill-edit",skillError:"",skillBusy:false,skillDraft:{id:s.builtin?"":s.id,name:s.builtin?s.name+benchWords(" 副本"," copy"):s.name,scope:s.scope,text:s.text}});
+    const deleteRow=s.builtin?[]:view.skillDelete===s.id?[el("p",{class:"skill-error"},benchWords("确认删除这个自定义技能？","Delete this custom skill?")),text(w("cancel"),()=>move({skillDelete:""})),el("button",{id:"skill-confirm-delete",class:"pill",onclick:()=>tell("skill-delete",{id:s.id})},benchWords("确认删除","Delete"))]:[text(benchWords("删除技能","Delete skill"),()=>move({skillDelete:s.id}),{id:"skill-delete"})];
+    return [el("h1",{},s.name),el("p",{class:"note1"},s.builtin?benchWords("内置 · 可复制为自定义技能","Built-in · duplicate to edit"):benchWords("自定义操作技能","Custom skill")," · ",s.scope),
+      el("pre",{class:"skill-preview",id:"skill-preview"},s.text),el("div",{class:"bench-controls"},el("button",{class:"pill",id:"skill-edit",onclick:edit},s.builtin?benchWords("复制为自定义","Duplicate skill"):benchWords("编辑技能","Edit skill")),...deleteRow),view.skillError&&el("p",{class:"skill-error"},view.skillError)];
+  },
+  "skill-edit": () => {
+    const d=view.skillDraft||{id:"",name:"",scope:"all",text:""};const count=()=>{const c=document.getElementById("skill-length");if(c)c.textContent=[...d.text].length+" / 6000";};
+    const importFile=el("input",{type:"file",accept:".md,.txt,text/plain,text/markdown",id:"skill-import-file",style:"display:none",onchange:async(e)=>{const f=e.target.files?.[0];if(!f)return;try{if(!/\.(md|txt)$/i.test(f.name)||f.size>24000)throw Error(benchWords("请选择6000字以内的MD或TXT文件","Choose an MD/TXT file within 6000 characters"));const t=(await f.text()).replace(/^\uFEFF/,"");if([...t].length>6000)throw Error(benchWords("技能超过6000字","Skill exceeds 6000 characters"));d.text=t;if(!d.name.trim())d.name=f.name.replace(/\.(md|txt)$/i,"").slice(0,48);view.skillError="";draw();}catch(e){view.skillError=e.message;draw();}}});
+    const save=()=>{if(view.skillBusy)return; if(!d.name.trim()||!d.text.trim())return move({skillError:benchWords("请填写技能名称和操作指南","Enter a name and guidance")});view.skillBusy=true;view.skillError="";tell("skill-save",{id:d.id,name:d.name,scope:d.scope||"all",text:d.text});};
+    return [el("h1",{},d.id?benchWords("编辑技能","Edit skill"):benchWords("新增技能","Add skill")),el("div",{class:"skill-form"},
+      el("label",{},benchWords("名称","Name"),el("input",{id:"skill-name",maxlength:48,value:d.name,placeholder:"Blender / Excel",oninput:e=>d.name=e.target.value})),
+      el("label",{},benchWords("适用软件或任务关键词","App or task keyword"),el("input",{id:"skill-scope",maxlength:48,value:d.scope,placeholder:"all, blender, excel",oninput:e=>d.scope=e.target.value})),
+      el("div",{class:"skill-scope"},["all","blender","excel","kicad","word","powerpoint"].map(v=>el("button",{onclick:()=>{d.scope=v;document.getElementById("skill-scope").value=v;}},v==="all"?benchWords("通用","General"):v))),
+      el("div",{class:"skill-scope"},el("button",{id:"skill-import",onclick:()=>importFile.click()},benchWords("导入 MD / TXT","Import MD / TXT")),importFile),
+      el("label",{},benchWords("操作指南","Guidance"),el("textarea",{id:"skill-text",maxlength:6000,spellcheck:false,placeholder:benchWords("例如：G 移动，S 缩放；精确尺寸使用属性栏。","Example: G moves; S scales; use exact property values."),oninput:e=>{d.text=e.target.value;count();}},d.text)),
+      el("div",{class:"skill-count",id:"skill-length"},[...d.text].length+" / 6000"),el("p",{class:"note1"},benchWords("技能只提供操作建议，请不要填写密码、密钥或个人敏感信息。","Guidance only. Do not include passwords, keys or private secrets."))),view.skillError&&el("p",{class:"skill-error"},view.skillError),el("div",{class:"foot"},el("button",{id:"skill-save",class:"go",onclick:save},benchWords("保存技能","Save skill")))];
+  },
   workflows: () => {
     const all = state.workflows || [];
     return [
@@ -1543,7 +1577,7 @@ const PAGES = {
   },
 };
 
-const BACK = { first: () => "hello", hearing: () => (view.setup ? "hello" : "home"), mic: () => (any() ? "hello" : "first"), talk: () => "mic", ready: () => (state.hear ? "talk" : "hearing"), model: () => "home", prefs: () => "home", workflows: () => "prefs", pref: () => "prefs", key: () => view.from, custom: () => view.from, catalog: () => view.catalogBack || "model", service: () => view.up, login: () => view.from };
+const BACK = { first: () => "hello", hearing: () => (view.setup ? "hello" : "home"), mic: () => (any() ? "hello" : "first"), talk: () => "mic", ready: () => (state.hear ? "talk" : "hearing"), model: () => "home", prefs: () => "home", skills: () => "home", "skill-detail": () => "skills", "skill-edit": () => "skills", workflows: () => "prefs", pref: () => "prefs", key: () => view.from, custom: () => view.from, catalog: () => view.catalogBack || "model", service: () => view.up, login: () => view.from };
 const SKIP = { first: "mic", mic: "talk", talk: "ready" };
 
 // The first start is over: the ball goes to its place at the top of the screen, and the program takes over from there.
@@ -1741,7 +1775,7 @@ const SAYS = {
     // it was deleted: back to the others, and without any others to whoever has taken over
     if (view.page === "service" && view.id && !state.services.some((x) => x.id === view.id) && (view.setup || any())) return move({ page: view.up, tab: state.services.length ? "custom" : tabOf(view.side) });
     // whoever is typing is not disturbed: the page is drawn anew with the next thing they press
-    const typing = document.activeElement?.tagName === "INPUT" || view.page === "pref";
+    const typing = ["INPUT","TEXTAREA"].includes(document.activeElement?.tagName) || view.page === "pref";
     if (view.setup) return typing || draw();
     if (!any() && !["key", "custom", "catalog", "service", "login"].includes(view.page)) return move({ page: "first", setup: true });
     typing || draw();
@@ -1770,6 +1804,7 @@ const SAYS = {
       move({ test: { ok: m.ok, text: m.text, bad: m.bad } });
     }
   },
+  "skill-result"(m) { view.skillBusy=false;if(!m.ok){view.skillError=m.error||benchWords("保存失败","Could not save");draw();return;}state.skills=m.skills||[];view.skillError="";if(m.kind==="skill-save"||m.kind==="skill-delete")move({page:"skills",skillDelete:""});else draw(); },
   benchmark(m) { benchmarkData=m.data||benchmarkData; if(view.benchTab && document.activeElement?.tagName!=="SELECT")draw(); },
   "benchmark-copied"() {benchmarkCopy=true;if(view.benchTab)draw();},
   // how far the test of one side is, see tests. It may have been stopped in the meantime

@@ -8,7 +8,7 @@ on:
       - "defaults/provider-presets.json"
       - "tools/test_provider_catalog.cjs"
       - "tools/test_operation_benchmark.cjs"
-      - "tools/export_blender_keymap.py"
+      - "tools/test_operation_skills.cjs"
       - "defaults/settings.toml"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -62,8 +62,13 @@ jobs:
         run: cargo +stable test --locked --bin sayhand an_update_makes_it_quicker
       - name: Settings speed compatibility
         run: cargo +stable test --locked --bin sayhand the_names_of_the_three_speeds_are_still_understood
-      - name: Blender reference, workflow retrieval and native keypad events
-        run: cargo +stable test --locked --bin sayhand blender_guide
+      - name: User skills persistence, request routing and native keypad events
+        run: |
+          cargo +stable test --locked --bin sayhand operation_skills
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable test --locked --bin sayhand blender_guide_numpad
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable test --locked --bin sayhand blender_guide_native_numpad
       - name: Built-in operation playbook routing and wire integration
         run: cargo +stable test --locked --bin sayhand operation_profiles
       - name: Original two pointer settings
@@ -106,6 +111,18 @@ jobs:
           path: ${{ runner.temp }}/sayhand-ui-evidence/*.png
           if-no-files-found: ignore
 
+      - name: Render and test operation skills settings with synthetic bridge
+        shell: pwsh
+        run: |
+          $env:NODE_PATH = "${{ runner.temp }}/sayhand-ui/node_modules"
+          $env:SAYHAND_SKILLS_UI_OUT = "${{ runner.temp }}/sayhand-skills-evidence"
+          node tools/test_operation_skills.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: operation-skills-fixture
+          path: ${{ runner.temp }}/sayhand-skills-evidence/*.png
+          if-no-files-found: ignore
       - name: Build Windows x64 preview executable (release profile)
         run: cargo +stable build --locked --release --bin sayhand
       - name: Assemble preview with hash and license
