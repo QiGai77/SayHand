@@ -30,7 +30,7 @@ SayHand is meant to stay light, so it will not gain many extra features; if you 
 
 ## Installation
 
-Download `windows-x64.zip` from [Releases](https://github.com/Lenfaa/SayHand/releases/latest), unpack it into a folder of its own and run `sayhand.exe`. The program is not code-signed; if SmartScreen stops it, choose "More info", then "Run anyway". To upgrade, quit the old version, then unpack the new one into any folder and run it. Settings and sign-ins are kept. When upgrading from v0.3.0 or earlier, start the new version once to migrate the settings before deleting the old folder.
+Download `windows-x64.zip` from [Releases](https://github.com/QiGai77/SayHand/releases/latest), unpack it into a folder of its own and run `sayhand.exe`. The program is not code-signed; if SmartScreen stops it, choose "More info", then "Run anyway". To upgrade, quit the old version, then unpack the new one into any folder and run it. Settings and sign-ins are kept. When upgrading from v0.3.0 or earlier, start the new version once to migrate the settings before deleting the old folder.
 
 - **System:** Windows 10 version 2004 or later, or Windows 11, x64. Developed and tested on Windows 11 only. There is no macOS, Linux or ARM64 build.
 - **The settings window** needs [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), which is part of Windows 11.
@@ -110,7 +110,7 @@ The pictures of the ball show the Chinese interface; yours uses the language you
 | Letters are missing or wrong | Raise "Typing interval" under "Advanced"; the default is 15 ms |
 | A window does not react to clicks | It may run as administrator. SayHand can operate it only when it runs as administrator, too |
 
-If that does not help, open an [issue](https://github.com/Lenfaa/SayHand/issues) with the version, both models and the exact message; after a crash, add `logs\crashes.jsonl`. Do not post API keys.
+If that does not help, open an [issue](https://github.com/QiGai77/SayHand/issues) with the version, both models and the exact message; after a crash, add `logs\crashes.jsonl`. Do not post API keys.
 
 ## Known limits
 
@@ -287,7 +287,7 @@ When you publish a binary, create the licence texts of the dependencies with `py
 Paste this into an agent that can run commands on your PC:
 
 ```text
-Install and set up SayHand (https://github.com/Lenfaa/SayHand) on my Windows PC.
+Install and set up SayHand (https://github.com/QiGai77/SayHand) on my Windows PC.
 1. Read README.en.md and defaults/SETTINGS.md.
 2. Download the latest release, unpack it into a folder of its own and run .\sayhand check there.
    If there is no release, check for Rust (MSVC) and VS 2022 Build Tools (C++), tell me what is missing, then build with cargo build --release.

@@ -1,0 +1,109 @@
+name: Publish SayHand v0.5.0 for Windows x64
+on:
+  push:
+    branches: ['release/v0.5.0']
+permissions:
+  contents: read
+concurrency:
+  group: sayhand-release-v0.5.0
+  cancel-in-progress: false
+jobs:
+  windows:
+    if: github.repository == 'QiGai77/SayHand'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build locked MSVC release binaries
+        run: |
+          rustup toolchain install stable --profile minimal
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo +stable build --release --locked --bins --target x86_64-pc-windows-msvc
+      - name: Package, extract and smoke test the shipped binaries
+        shell: python
+        run: |
+          import hashlib, os, pathlib, shutil, subprocess, zipfile
+          P = pathlib.Path
+          out = P("dist")
+          out.mkdir()
+          folder = P("windows-x64")
+          folder.mkdir()
+          release = P("target/x86_64-pc-windows-msvc/release")
+          shutil.copy2(release / "sayhand.exe", folder / "sayhand.exe")
+          shutil.copy2(release / "terminal.exe", folder / "sayhand.com")
+          for path in ["LICENSE", "README.md", "README.en.md"]:
+              shutil.copy2(path, folder)
+          shutil.copytree("docs/third-party", folder / "third-party")
+          subprocess.run(["python", "tools/third_party.py", str(folder / "THIRD-PARTY-LICENSES.txt")], check=True)
+          shutil.copy2(folder / "sayhand.exe", out)
+          with zipfile.ZipFile(out / "windows-x64.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+              for f in sorted(folder.rglob("*")):
+                  if f.is_file():
+                      archive.write(f, f.relative_to(folder))
+          with zipfile.ZipFile(out / "windows-x64.zip") as archive:
+              assert archive.testzip() is None
+              archive.extractall("smoke")
+          exe = (out / "sayhand.exe").read_bytes()
+          assert (P("smoke") / "sayhand.exe").read_bytes() == exe
+          offset = int.from_bytes(exe[60:64], "little")
+          assert exe[:2] == b"MZ" and exe[offset:offset+6] == b"PE\0\0\x64\x86"
+          for binary in [out / "sayhand.exe", P("smoke/sayhand.com")]:
+              result = subprocess.run([str(binary.resolve()), "--help"], capture_output=True, check=True, timeout=30)
+              assert b"sayhand 0.5.0" in result.stdout and b"parallel-inspect" in result.stdout, result
+              print(binary, "0.5.0 --help OK")
+          hashes = "".join(f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n" for f in sorted(out.iterdir()))
+          (out / "SHA256SUMS.txt").write_bytes(hashes.encode("ascii"))
+          print(hashes)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SayHand-v0.5.0-windows-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SayHand-v0.5.0-windows-x64
+          path: dist
+      - name: Verify files, publish release and check the downloaded assets
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS.txt
+          test "$(gh api "repos/$GH_REPO/commits/release/v0.5.0" --jq .sha)" = "$GITHUB_SHA"
+          cat > ../notes.md <<'NOTES'
+          ## SayHand 0.5.0 · Windows x64
+
+          基于 QiGai77/SayHand 的 PR #2 和 #3。
+
+          - 新增霓虹指针、点击反馈和并行目标核验。实际键鼠操作仍按顺序执行。
+          - 支持 23 个模型渠道模板、Magpie 本机网关和列表／蜂窝布局。
+          - 新增本地工作流记忆、Blender 和 KiCad 操作指引，优化快速模式与截图处理。
+          - 修复截图裁剪边界、确认后输入焦点、模型测试状态和点击坐标解析问题。
+
+          ### 安装与升级
+
+          - 双击运行可直接下载 `sayhand.exe`。程序未签名，Windows 可能显示 SmartScreen 提示。
+          - 推荐下载 `windows-x64.zip`，完整解压到独立文件夹，双击 `sayhand.exe`。同目录的 `sayhand.com` 供终端使用。
+          - 升级前请退出旧版并备份设置。请自行配置模型服务，安装包不含 API 密钥。
+          - 使用 `SHA256SUMS.txt` 核对下载文件。应用更新检查指向本仓库。
+
+          原作 [Lenfaa/SayHand](https://github.com/Lenfaa/SayHand)，采用 MIT 许可。程序及第三方许可文本随 ZIP 一同提供。
+          NOTES
+          gh release create v0.5.0 sayhand.exe windows-x64.zip SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --latest --title "SayHand v0.5.0 · Windows x64" --notes-file ../notes.md
+          gh release download v0.5.0 --dir ../download
+          cd ../download
+          cmp SHA256SUMS.txt ../dist/SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt

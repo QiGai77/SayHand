@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 /// Leads on to the newest release. Trial versions that are marked as such are left out by GitHub.
-pub const LATEST: &str = "https://github.com/Lenfaa/SayHand/releases/latest";
+pub const LATEST: &str = "https://github.com/QiGai77/SayHand/releases/latest";
 /// The start has more important things to do.
 const AT_FIRST: Duration = Duration::from_secs(15);
 const EVERY: Duration = Duration::from_secs(24 * 3600);
@@ -100,7 +100,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_number_stands_in_the_address_it_leads_on_to() {
-        let to = place("HTTP/1.1 302 Found\r\nlocation: https://github.com/Lenfaa/SayHand/releases/tag/v7.8.9\r\ncontent-length: 0\r\nconnection: close\r\n\r\n").await;
+        let to = place("HTTP/1.1 302 Found\r\nlocation: https://github.com/QiGai77/SayHand/releases/tag/v7.8.9\r\ncontent-length: 0\r\nconnection: close\r\n\r\n").await;
         assert_eq!(ask(&to).await.unwrap(), [7, 8, 9]);
         for other in [
             "HTTP/1.1 200 OK\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",

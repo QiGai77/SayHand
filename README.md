@@ -30,7 +30,7 @@ SayHand 想一直保持轻量，不会加很多额外的功能；想要更多，
 
 ## 安装
 
-从 [Releases](https://github.com/Lenfaa/SayHand/releases/latest) 下载 `windows-x64.zip`，解压到单独的文件夹，运行 `sayhand.exe`。程序没有代码签名，被 SmartScreen 拦下时选“更多信息”“仍要运行”。升级时先退出旧版，再解压新版并运行，放在哪个文件夹都可以，设置和登录会保留。从 v0.3.0 及更早版本升级时，先启动一次新版完成迁移，再删除旧文件夹。
+从 [Releases](https://github.com/QiGai77/SayHand/releases/latest) 下载 `windows-x64.zip`，解压到单独的文件夹，运行 `sayhand.exe`。程序没有代码签名，被 SmartScreen 拦下时选“更多信息”“仍要运行”。升级时先退出旧版，再解压新版并运行，放在哪个文件夹都可以，设置和登录会保留。从 v0.3.0 及更早版本升级时，先启动一次新版完成迁移，再删除旧文件夹。
 
 - **系统：** Windows 10 2004 或更高版本、Windows 11，x64。只在 Windows 11 上开发和测试过。没有 macOS、Linux 和 ARM64 版本。
 - **设置窗口**需要 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)，Windows 11 自带。
@@ -108,7 +108,7 @@ SayHand 想一直保持轻量，不会加很多额外的功能；想要更多，
 | 打字漏字、错字 | 把“进阶设置”里的“打字间隔”调大，默认 15 毫秒 |
 | 某个窗口点了没反应 | 那个窗口可能以管理员身份运行，SayHand 也要以管理员身份运行才能操作它 |
 
-没有解决就开 [Issue](https://github.com/Lenfaa/SayHand/issues)，写明版本、两个模型用的是什么、提示的原话，闪退时附上 `logs\crashes.jsonl`。不要贴 API Key。
+没有解决就开 [Issue](https://github.com/QiGai77/SayHand/issues)，写明版本、两个模型用的是什么、提示的原话，闪退时附上 `logs\crashes.jsonl`。不要贴 API Key。
 
 ## 已知限制
 
@@ -319,7 +319,7 @@ $env:RUST_TEST_THREADS = 4; cargo test
 把下面这段粘贴给能在本机执行命令的 agent：
 
 ```text
-在我的 Windows 电脑上安装并配置 SayHand（https://github.com/Lenfaa/SayHand）。
+在我的 Windows 电脑上安装并配置 SayHand（https://github.com/QiGai77/SayHand）。
 1. 阅读 README.md 和 defaults/设置说明.md。
 2. 下载最新的 release，解压到单独的文件夹，在那里运行 .\sayhand check。
    没有 release 就检查 Rust（MSVC）、VS 2022 生成工具（C++），告诉我缺什么，再用 cargo build --release 编译。
