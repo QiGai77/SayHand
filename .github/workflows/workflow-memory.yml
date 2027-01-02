@@ -69,6 +69,11 @@ jobs:
           cargo +stable test --locked --bin sayhand blender_guide_numpad
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo +stable test --locked --bin sayhand blender_guide_native_numpad
+      - name: Local input prediction, observed status and native edit safety
+        run: |
+          cargo +stable test --locked --bin sayhand input_prediction
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable test --locked --bin sayhand native_prediction_appends_only_to_the_current_unselected_draft
       - name: Built-in operation playbook routing and wire integration
         run: cargo +stable test --locked --bin sayhand operation_profiles
       - name: Original two pointer settings

@@ -129,7 +129,7 @@ impl CatalogLayout {
         match self { Self::List => "list", Self::Honeycomb => "honeycomb" }
     }
 }
-section!(App { language: Language = Language::Auto, proxy: String = String::new(), check_updates: bool = true, catalog_layout: CatalogLayout = CatalogLayout::List });
+section!(App { language: Language = Language::Auto, proxy: String = String::new(), check_updates: bool = true, catalog_layout: CatalogLayout = CatalogLayout::List, input_prediction: bool = true });
 section!(Memory { keep_days: u32 = 7 });
 section!(Hotkeys { toggle: String = "ctrl+alt+shift+f9".into(), confirm: String = "ctrl+alt+shift+enter".into(), talk: String = "f8".into() });
 section!(Audio { microphone: String = String::new() });

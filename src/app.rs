@@ -180,8 +180,13 @@ impl App {
     }
 
     pub fn benchmark_start(&self, id: usize) -> bool {
-        if self.busy() || crate::operation_benchmark::active() { return false; }
+        if self.busy() || crate::operation_benchmark::active() || crate::operation_benchmark::suite_active() { return false; }
         self.work.lock().unwrap().as_ref().is_some_and(|tx| tx.send(Ev::Benchmark(id)).is_ok())
+    }
+
+    pub fn benchmark_suite_start(&self, scope:crate::operation_benchmark::Scope) -> bool {
+        if self.busy() || crate::operation_benchmark::active() || crate::operation_benchmark::suite_active() { return false; }
+        self.work.lock().unwrap().as_ref().is_some_and(|tx| tx.send(Ev::BenchmarkSuite(scope)).is_ok())
     }
 
     /// What the mouse and keyboard hook has found out.
@@ -315,6 +320,7 @@ async fn work(app: &Arc<App>, orders: &mut UnboundedReceiver<Order>) -> End {
         let mut cfg = Config::load(&home.settings(), None, None)?.beside(&home.0);
         accounts::fit(&mut cfg);
         ui::speak(cfg.lang());
+        app.ball.prediction(cfg.app.input_prediction);
         home.prepare_for(&cfg.provider.name, cfg.provider.api)?;
         if let Some(said) = home.replace_outdated(&cfg.provider.name, cfg.provider.api)? {
             ui::note(&said);

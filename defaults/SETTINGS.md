@@ -52,6 +52,8 @@ Defaults are in brackets.
 - `proxy` (`""`): proxy setting. Empty follows the Windows system proxy; `"none"` connects directly; an HTTP proxy address (e.g. `127.0.0.1:7890` or `http://127.0.0.1:7890`) overrides the system proxy. Host and port only, no credentials or path, and no SOCKS addresses. A wrong port is accepted, but then nothing connects. Addresses on this PC and the external browser do not use it.
 - `check_updates` (`true`): after the start and then once a day, ask GitHub for the number of the newest version. Nothing about the user is sent and the new version is not downloaded. `false` turns it off.
 
+- `input_prediction` (true): local input suggestions after a brief pause, including safe commands and observed error or waiting status. Tab or clicking a suggestion only appends to the draft. Only safe session command categories are retained, never drafts; no additional model calls.
+
 ### [memory]
 
 Custom instructions and history are kept on this PC only, in `%USERPROFILE%\.sayhand`.

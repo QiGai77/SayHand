@@ -37,6 +37,7 @@ impl Agent {
     }
 
     pub(super) fn start_confirm(&mut self, id: u64, call: String, what: String, asked: Option<(Asked, Vec<String>)>) {
+        if self.stop_benchmark_suite("approval_required") {return;}
         self.interrupt();
         self.counter += 1;
         let step = self.counter as usize;
@@ -113,7 +114,7 @@ impl Agent {
                 s.result=if yes {"user chose parallel target preparation"}else{"user chose serial target preparation"}.into();
             }
             self.log.ev("parallel_choice",json!({"mode":self.task.parallel.name(),"checks":self.task.parallel.checks()}));
-            crate::operation_benchmark::parallel(self.task.id,self.task.parallel.name(),c.since.elapsed());
+            if self.benchmark_measuring {crate::operation_benchmark::parallel(self.task.id,self.task.parallel.name(),c.since.elapsed());}
             self.task.touched=Instant::now();
             self.ask(Reason::Speech);
             return;
@@ -177,6 +178,19 @@ impl Agent {
     }
 
     pub(super) fn on_guard(&mut self, g: GuardEv) {
+        // User intervention must prevent the following case from launching,
+        // including the short quiet gap between tests.
+        if self.benchmark_suite && crate::operation_benchmark::suite_active() {
+            match &g {
+                GuardEv::Takeover(..) | GuardEv::Front(Press::Ball|Press::Mic|Press::Field|Press::Hide) | GuardEv::Talk(true) => {
+                    crate::operation_benchmark::intervention(self.task.id);
+                    self.stop_benchmark_suite("interrupted");
+                }
+                GuardEv::Again => {self.stop_benchmark_suite("interrupted"); return;}
+                GuardEv::Stop | GuardEv::Halt | GuardEv::Refuse | GuardEv::Toggle | GuardEv::Session(false) => {self.stop_benchmark_suite("stopped");}
+                _=>{}
+            }
+        }
         match g {
             GuardEv::Toggle if self.quiet => self.on_guard(GuardEv::Session(true)),
             GuardEv::Toggle => match self.session {
@@ -202,7 +216,7 @@ impl Agent {
             GuardEv::Confirm => self.answer(true, CONFIRMED),
             GuardEv::Refuse => {
                 if self.confirm.as_ref().is_some_and(|c|c.parallel) {self.answer(false,"serial");return;}
-                crate::operation_benchmark::finish(self.task.id, "stopped");
+                if self.benchmark_measuring {crate::operation_benchmark::finish(self.task.id, "stopped");self.benchmark_measuring=false;}
                 self.answer(false, "the user refused");
                 self.is_over();
             }
@@ -243,7 +257,7 @@ impl Agent {
                 self.deaf_until = Instant::now() + DEAF;
                 say!("■ 已停止");
             }
-            GuardEv::Takeover(touch, at) => { crate::operation_benchmark::intervention(self.task.id); self.takes_over(Some((touch, at))); },
+            GuardEv::Takeover(touch, at) => { if self.benchmark_measuring {crate::operation_benchmark::intervention(self.task.id);} self.takes_over(Some((touch, at))); },
             GuardEv::Close(id) => self.on_close(id),
         }
     }

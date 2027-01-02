@@ -563,6 +563,7 @@ impl Window {
                 match self.app.accounts().set(s("id"), s("value")) {
                     Ok(()) => {
                         self.app.speak();
+                        if s("id") == "input_prediction" { self.app.ball.prediction(s("value") == "on"); }
                         self.app.changed(false);
                     }
                     Err(e) => complain(&format!("{e:#}")),
@@ -748,7 +749,7 @@ impl Window {
             "benchmark-start" if self.which == Which::Advanced => {
                 let Some(id) = m["id"].as_u64().and_then(|v|usize::try_from(v).ok()) else {return};
                 if crate::operation_benchmark::case(id).is_none() {return;}
-                if !self.app.busy() && self.app.running() && !crate::operation_benchmark::active() {
+                if !self.app.busy() && self.app.running() && !crate::operation_benchmark::active() && !crate::operation_benchmark::suite_active() {
                     // Return the desktop to the real operation model; these windows are not the task target.
                     for which in Which::BOTH {
                         let h=which.there().load(Ordering::SeqCst);
@@ -758,7 +759,19 @@ impl Window {
                 } else { crate::operation_benchmark::rejected("busy"); }
                 self.say(&json!({"say":"benchmark", "data":crate::operation_benchmark::snapshot()}));
             }
-            "benchmark-stop" if self.which == Which::Advanced && crate::operation_benchmark::active() => {
+            "benchmark-suite-start" if self.which == Which::Advanced => {
+                let Some(scope)=crate::operation_benchmark::Scope::from_name(s("scope")) else {return;};
+                if !self.app.busy() && self.app.running() && !crate::operation_benchmark::active() && !crate::operation_benchmark::suite_active() {
+                    // The settings view is not the target of the benchmark.
+                    for which in Which::BOTH {
+                        let h=which.there().load(Ordering::SeqCst);
+                        if h>0 {let _=unsafe {ShowWindow(HWND(h as *mut _),SW_MINIMIZE)};}
+                    }
+                    if !self.app.benchmark_suite_start(scope) {crate::operation_benchmark::rejected("busy");}
+                } else {crate::operation_benchmark::rejected("busy");}
+                self.say(&json!({"say":"benchmark", "data":crate::operation_benchmark::snapshot()}));
+            }
+            "benchmark-stop" if self.which == Which::Advanced && (crate::operation_benchmark::active() || crate::operation_benchmark::suite_active()) => {
                 self.app.guard(crate::input_hook::GuardEv::Halt);
             }
             "benchmark-verdict" if self.which == Which::Advanced => {

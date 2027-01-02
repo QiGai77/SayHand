@@ -220,6 +220,7 @@ pub enum Ev {
     Speaks(u64, bool),
     Typed(crate::console_input::Typed),
     Benchmark(usize),
+    BenchmarkSuite(crate::operation_benchmark::Scope),
     /// The program goes on without this agent: with other settings, or not at all.
     Leave,
 }
@@ -1081,6 +1082,9 @@ pub struct Agent {
     pub tx: mpsc::UnboundedSender<Ev>,
     pub opts: Opts,
     skill_store: Option<crate::operation_skills::Store>,
+    /// Metric ownership belongs to this agent, never another concurrent fixture.
+    benchmark_measuring: bool,
+    benchmark_suite: bool,
     hearing: Hearing,
     /// Presses of the key to talk with whose words have not been passed on yet.
     talks: VecDeque<Talk>,
@@ -1275,6 +1279,8 @@ impl Agent {
             tx,
             opts,
             skill_store,
+            benchmark_measuring: false,
+            benchmark_suite: false,
             session: None,
             task: Task::new(1, matches!(hearing, Hearing::Held(_))),
             hearing,
@@ -1427,7 +1433,10 @@ impl Agent {
                 } => break,
             }
         }
-        crate::operation_benchmark::finish(self.task.id, "stopped");
+        if self.benchmark_suite {crate::operation_benchmark::cancel_suite("stopped");}
+        if self.benchmark_measuring {crate::operation_benchmark::finish(self.task.id, "stopped");}
+        self.benchmark_suite=false;
+        self.benchmark_measuring=false;
         self.drop_work();
         crate::vision::clear_screen_encoding();
         self.kept.leaves();
@@ -1457,6 +1466,15 @@ impl Agent {
     }
 
     fn on(&mut self, ev: Ev) {
+        // This does not catch the suite's own typed line, which is submitted
+        // directly through on_typed below. New human input takes precedence.
+        let human_input=match &ev {
+            Ev::Typed(crate::console_input::Typed::Line(s)|crate::console_input::Typed::Sofar(s)) => !s.trim().is_empty(),
+            Ev::Written(_,Ok(s),_) => !s.trim().is_empty(),
+            Ev::Listen(id,ListenEv::Words{text,..}) => self.session.as_ref().is_some_and(|s|s.id==*id) && !text.trim().is_empty(),
+            _=>false,
+        };
+        if human_input {self.stop_benchmark_suite("interrupted");}
         match ev {
             Ev::Listen(id, e) => {
                 if self.session.as_ref().is_some_and(|s| s.id == id) {
@@ -1478,24 +1496,127 @@ impl Agent {
             Ev::Speaks(id, more) => self.on_speaks(id, more),
             Ev::Typed(t) => self.on_typed(t),
             Ev::Benchmark(id) => self.start_benchmark(id),
+            Ev::BenchmarkSuite(scope) => self.start_benchmark_suite(scope),
             Ev::Leave => {}
         }
         self.show_bar();
     }
 
+    fn benchmark_ready(&self) -> bool {
+        !self.practice && self.opts.sim.is_none() && self.opts.execute
+            && self.acting.is_none() && self.flights.is_empty() && self.confirm.is_none()
+            && !self.listening() && self.paused.is_none()
+            && !(self.task.engaged && self.task.finished.is_none() && self.at_work())
+    }
+
     fn start_benchmark(&mut self, id: usize) {
         use crate::operation_benchmark as bench;
-        let Some(case) = bench::case(id) else { return };
-        if self.practice || self.opts.sim.is_some() || self.acting.is_some() || !self.flights.is_empty()
-            || self.confirm.is_some() || self.task.engaged && self.task.finished.is_none() && self.at_work() || bench::active() {
+        if !self.benchmark_ready() || bench::active() || bench::suite_active() {
             bench::rejected("busy"); return;
         }
+        self.submit_benchmark_case(id,false);
+    }
+
+    fn start_benchmark_suite(&mut self, scope: crate::operation_benchmark::Scope) {
+        use crate::operation_benchmark as bench;
+        if !self.benchmark_ready() || bench::active() || bench::suite_active() {
+            bench::rejected("busy"); return;
+        }
+        if bench::start_suite(scope) {
+            self.benchmark_suite=true;
+            self.stop_task("benchmark suite begins");
+            // The first tick waits briefly for settings to minimize and the
+            // automatically offered type box to close; never inject into it.
+            // The queue otherwise uses the ordinary typed request path.
+        }
+    }
+
+    fn submit_benchmark_case(&mut self,id:usize,suite:bool) {
+        use crate::operation_benchmark as bench;
+        let Some(case) = bench::case(id) else {return;};
+        // A finished case or an idle task is retired before the next prompt.
+        // No previous model response is reused.
         self.stop_task("benchmark begins");
         self.begin_anew("benchmark begins");
-        let speed = if self.cfg.mouse.speed == crate::config::Speed::Fast { "fast" } else { "slow" };
-        if bench::start(id, self.task.id, self.cfg.provider.model.clone(), speed) {
-            self.on_typed(crate::console_input::Typed::Line(format!("{} 仅在新建的空白文档或测试工程中操作，不改已有文件；只能使用图形界面，不写脚本或运行终端命令。",case.prompt)));
-            if self.session.is_none() { bench::finish(self.task.id, "unavailable"); }
+        let speed=if self.cfg.mouse.speed==crate::config::Speed::Fast{"fast"}else{"slow"};
+        let started=if suite {bench::start_suite_case(id,self.task.id,self.cfg.provider.model.clone(),speed)}
+            else {bench::start(id,self.task.id,self.cfg.provider.model.clone(),speed)};
+        if !started {
+            if suite { self.stop_benchmark_suite("artifact_dir"); }
+            return;
+        }
+        self.benchmark_measuring=true;
+        let suffix=if suite {
+            let Some(instructions)=bench::suite_instructions(self.task.id) else {
+                self.stop_benchmark_suite("artifact_dir"); return;
+            };
+            say!("基准测试：自动提交 #{} / {}",id,case.app);
+            instructions
+        } else {
+            " 仅在新建的空白文档或测试工程中操作，不改已有文件；只能使用图形界面，不写脚本或运行终端命令。".into()
+        };
+        self.on_typed(crate::console_input::Typed::Line(format!("{}{suffix}",case.prompt)));
+        if self.session.is_none() {
+            bench::finish(self.task.id,"unavailable");
+            self.benchmark_measuring=false;
+            self.benchmark_suite=false;
+        }
+    }
+
+    pub(super) fn stop_benchmark_suite(&mut self,reason:&'static str) -> bool {
+        if !self.benchmark_suite || !crate::operation_benchmark::cancel_suite(reason) {return false;}
+        self.benchmark_suite=false;
+        self.benchmark_measuring=false;
+        self.talks.clear();
+        self.stop_task("benchmark suite stopped");
+        let why=match reason {
+            "approval_required"=>"需要人工确认",
+            "interrupted"=>"检测到用户接管或新输入",
+            "needs_user"=>"任务需要人工参与",
+            "model_error"=>"模型请求失败",
+            "desktop_error"=>"键鼠执行失败",
+            "timeout"=>"达到本项时间上限",
+            "limit_reached"=>"达到记录上限",
+            "no_actions"=>"模型未执行桌面动作",
+            "artifact_dir"=>"无法创建独立测试目录",
+            "unavailable"=>"模型不可用",
+            _=>"自动测试已停止",
+        };
+        say!("■ 基准测试队列停止：{why}。余项不会自动启动。");
+        ui::note(why);
+        true
+    }
+
+    pub(super) fn advance_benchmark_suite(&mut self,now:Instant) {
+        use crate::operation_benchmark::{self as bench,SuitePoll};
+        if !self.benchmark_suite {return;}
+        // A task can finish or be stopped by the ordinary agent path. Do not
+        // accidentally resume an independently started suite.
+        if !bench::suite_active() {self.benchmark_suite=false;self.benchmark_measuring=false;return;}
+        let idle=self.acting.is_none() && self.flights.is_empty() && self.marking.is_none()
+            && self.look.is_none() && self.held.is_none() && self.put_off.is_none()
+            && self.confirm.is_none() && self.paused.is_none() && self.task.waiting.is_none()
+            && !self.listening() && self.talks.is_empty() && !crate::type_box::has_keys();
+        match bench::poll_suite(self.task.id,idle,now) {
+            SuitePoll::Idle=>{},
+            SuitePoll::Start(id)=>{
+                if self.benchmark_ready(){self.submit_benchmark_case(id,true);}
+                else {self.stop_benchmark_suite("interrupted");}
+            }
+            SuitePoll::Completed=>{
+                self.benchmark_suite=false;
+                self.benchmark_measuring=false;
+                say!("✓ 基准测试队列已结束。自动验收与待核验结果见设置。");
+                ui::note("基准测试结束，查看自动验收");
+            }
+            SuitePoll::Stop(reason)=>{
+                // poll_suite has already recorded the exact stop reason.
+                self.benchmark_suite=false;
+                self.benchmark_measuring=false;
+                self.stop_task("benchmark suite stopped");
+                say!("■ 基准测试队列停止：{reason}。余项不会自动启动。");
+                ui::note("基准测试已停止，查看报告");
+            }
         }
     }
 
@@ -1829,6 +1950,7 @@ impl Agent {
     }
 
     fn close_session(&mut self, why: &str) {
+        if self.benchmark_suite {crate::operation_benchmark::cancel_suite("unavailable");self.benchmark_suite=false;self.benchmark_measuring=false;}
         crate::vision::clear_screen_encoding();
         self.quiet = false;
         if self.session.take().is_some() {
@@ -2189,7 +2311,7 @@ impl Agent {
         };
         let skills=if looks { self.head.as_ref().map_or_else(||Arc::from(""),|h|h.known.skills.clone()) } else {self.skills_for(profile,front)};
         let known = Known { task: self.task.id, profile, skills, heard: self.task.heard.len(), steps: under_way.unwrap_or(self.task.steps.len()), frame: frame.clone(), sharp: !small || self.cfg.provider.small_height == FULL, page: self.pages.newest(), back: seen, open: self.task.open, whole: self.task.whole, awaits, rested, clearing: told || clearing, base: self.head.as_ref().map(|h| h.base), preferences: self.preferences(), asked: self.looked };
-        if !looks { crate::operation_benchmark::request(self.task.id, id); }
+        if self.benchmark_measuring && !looks { crate::operation_benchmark::request(self.task.id, id); }
         self.log.ev("ask", json!({"id": id, "why": why.name(), "heard": self.task.heard.chars().count(), "new": self.task.since(since).chars().count(), "after_last_word": self.task.last_heard.elapsed().as_millis() as u64, "images": images, "height": size.1, "stays_large": !small && (1..=self.cfg.model.stay_large).contains(&self.sharp), "parts": views.iter().map(|v| v.area).collect::<Vec<_>>(), "film": film.as_ref().map(|f| json!({"looks": f.looks(), "form": format!("{:?}", f.form), "ms": took})), "screen": frame.display + 1,
             "line": conn, "from": self.head.as_ref().map(|h| h.flight), "tokens": self.head.as_ref().map(|h| h.tokens)}));
         let layout = displays::layout(&self.view.displays(), frame.display, self.keys_elsewhere());

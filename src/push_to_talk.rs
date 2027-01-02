@@ -600,8 +600,12 @@ impl Agent {
         }
         self.go_on_again();
         if fresh_task && !answers && !unseen {
-            self.task.parallel=Default::default();
-            if self.offer_parallel(words, ui::has_front()) {return;}
+            if self.benchmark_suite && crate::operation_benchmark::suite_run(self.task.id) {
+                self.task.parallel=crate::parallel_choice::Mode::Serial;
+            } else {
+                self.task.parallel=Default::default();
+                if self.offer_parallel(words, ui::has_front()) {return;}
+            }
         }
         self.ask(Reason::Speech);
     }

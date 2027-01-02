@@ -2,15 +2,18 @@
 //! Windows, so that every input method works in it. It has the focus as long as it is there, and gives it back afterwards. It begins short,
 //! gets long once most of that is used, and then gets one line more at a time; the strip around it follows. All of the text is to be seen
 //! at a glance: before it would have to scroll the field gets wider, and at last the letters get smaller.
+use crate::input_prediction::{Context as PredictionContext, Prediction};
 use anyhow::{Context, Result};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
-use windows::Win32::UI::Controls::{EM_GETFIRSTVISIBLELINE, EM_GETLINECOUNT, EM_LINESCROLL, EM_SETRECTNP};
+use windows::Win32::UI::Controls::{EM_GETFIRSTVISIBLELINE, EM_GETLINECOUNT, EM_GETSEL, EM_LINESCROLL, EM_REPLACESEL, EM_SETRECTNP};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Shell::{QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState};
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -74,6 +77,11 @@ pub fn menu_at(x: i32, y: i32) -> bool {
 /// The strip needs this long until there is room for the first letters.
 const APPEARS_MS: u32 = 110;
 const APPEAR: usize = 1;
+const PREDICT: usize = 2;
+const PREDICT_MS: u32 = 200;
+const PREDICTION_CONTEXT: u32 = WM_APP + 2;
+const PREDICTION_SHOWN: u32 = WM_APP + 3;
+const PREDICTION_ACCEPT: u32 = WM_APP + 4;
 /// So much of the short field may be used before it gets long, and so little of it has to be left before it gets short again.
 const FULL: f32 = 0.67;
 const EMPTY: f32 = 0.45;
@@ -133,14 +141,30 @@ impl Sizes {
 /// What is heard from it.
 pub enum Said {
     Room(Room),
+    /// A new local suggestion, including its revision. A blank note removes it.
+    Predicted { revision: usize, note: String, append: bool },
     /// The first letter is there.
     Begun,
     /// Enter was pressed; or None: the user does not want it any more.
     Line(Option<String>),
 }
 
+struct ReadyPrediction {
+    revision: usize,
+    draft: String,
+    context: PredictionContext,
+    appended: Option<String>,
+    shown: bool,
+}
+
 struct Inner {
     edit: HWND,
+    window: HWND,
+    prediction_context: Arc<Mutex<PredictionContext>>,
+    prediction: RefCell<Option<ReadyPrediction>>,
+    due: Cell<Option<Instant>>,
+    revision: Cell<usize>,
+    displayed: Cell<bool>,
     /// For every size its letters, and how high a line of them is.
     letters: Vec<(HFONT, i32)>,
     hint: Vec<u16>,
@@ -156,6 +180,8 @@ thread_local! {
     static SIZE_NOW: Cell<usize> = const { Cell::new(0) };
     /// An input method shows its letters where the hint would be.
     static COMPOSES: Cell<bool> = const { Cell::new(false) };
+    /// Ignore repeat Tab key-down events until the accepted key is released.
+    static ACCEPTED_TAB: Cell<bool> = const { Cell::new(false) };
     static BLANK: Cell<bool> = const { Cell::new(true) };
     /// What the input field of Windows does by itself.
     static USUAL: Cell<WNDPROC> = const { Cell::new(None) };
@@ -179,12 +205,37 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             WM_COMMAND if (w.0 >> 16) as u32 == EN_UPDATE => {
                 if let Some(i) = inner() {
                     fit(&i);
+                    schedule(&i);
                 }
                 LRESULT(0)
             }
             WM_TIMER if w.0 == APPEAR => {
                 let _ = KillTimer(Some(h), APPEAR);
                 let _ = SetLayeredWindowAttributes(h, COLORREF(0), 255, LWA_ALPHA);
+                LRESULT(0)
+            }
+            WM_TIMER if w.0 == PREDICT => {
+                if let Some(i) = inner() {
+                    if i.due.get().is_some_and(|t| Instant::now() >= t) {
+                        let _ = KillTimer(Some(h), PREDICT);
+                        i.due.set(None);
+                        predict(&i);
+                    }
+                }
+                LRESULT(0)
+            }
+            PREDICTION_CONTEXT => {
+                if let Some(i) = inner() { schedule(&i); }
+                LRESULT(0)
+            }
+            PREDICTION_SHOWN => {
+                if let Some(i) = inner() {
+                    if let Some(p) = i.prediction.borrow_mut().as_mut().filter(|p| p.revision == w.0) { p.shown = l.0 != 0; }
+                }
+                LRESULT(0)
+            }
+            PREDICTION_ACCEPT => {
+                if let Some(i) = inner() { let _ = accept(&i, Some(w.0)); }
                 LRESULT(0)
             }
             WM_ACTIVATE if w.0 as u32 & 0xFFFF == WA_INACTIVE && MENU.load(Ordering::Relaxed) => LRESULT(0),
@@ -221,6 +272,15 @@ unsafe extern "system" fn edit_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
             _ => {}
         }
         let r = CallWindowProcW(USUAL.get(), h, m, w, l);
+        // A moved caret or active IME can invalidate the candidate without a
+        // text change. Never consume its candidate keys or replace a selection.
+        if matches!(m, WM_IME_STARTCOMPOSITION | WM_IME_ENDCOMPOSITION | WM_LBUTTONUP | WM_KEYUP)
+            && let Some(i) = inner()
+        {
+            if m != WM_KEYUP || matches!(VIRTUAL_KEY(w.0 as u16), VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN | VK_HOME | VK_END | VK_SHIFT) {
+                schedule(&i);
+            }
+        }
         if m == WM_PAINT
             && !COMPOSES.get()
             && GetWindowTextLengthW(h) == 0
@@ -245,6 +305,72 @@ unsafe fn text(edit: HWND) -> String {
         let mut b = vec![0u16; GetWindowTextLengthW(edit) as usize + 1];
         let n = GetWindowTextW(edit, &mut b);
         String::from_utf16_lossy(&b[..n as usize]).replace("\r\n", "\n")
+    }
+}
+
+/// The native selection uses UTF-16 offsets. Compare with the native edit
+/// length, not Rust byte offsets.
+unsafe fn caret_at_end(edit: HWND) -> bool {
+    unsafe {
+        let (mut start, mut end) = (0u32, 0u32);
+        SendMessageW(edit, EM_GETSEL, Some(WPARAM((&raw mut start) as usize)), Some(LPARAM((&raw mut end) as isize)));
+        start == end && end == GetWindowTextLengthW(edit).max(0) as u32
+    }
+}
+
+fn forget_prediction(i: &Inner) {
+    i.prediction.borrow_mut().take();
+    if i.displayed.replace(false) {
+        (i.on)(Said::Predicted { revision: i.revision.get(), note: String::new(), append: false });
+    }
+}
+
+unsafe fn schedule(i: &Inner) {
+    unsafe {
+        forget_prediction(i);
+        let _ = KillTimer(Some(i.window), PREDICT);
+        i.due.set(None);
+        if i.prediction_context.lock().unwrap().enabled && !COMPOSES.get() {
+            i.due.set(Some(Instant::now() + Duration::from_millis(PREDICT_MS.into())));
+            SetTimer(Some(i.window), PREDICT, PREDICT_MS, None);
+        }
+    }
+}
+
+unsafe fn predict(i: &Inner) {
+    unsafe {
+        let context = *i.prediction_context.lock().unwrap();
+        // A huge paste is not needed for this bounded predictor. Do not even
+        // copy it out of the edit control.
+        if GetWindowTextLengthW(i.edit) > 512 || COMPOSES.get() || !caret_at_end(i.edit) { return; }
+        let draft = text(i.edit);
+        let Prediction { note, append } = context.predict(&draft, true, false);
+        if note.is_empty() { return; }
+        let revision = i.revision.get().wrapping_add(1);
+        i.revision.set(revision);
+        let can_append = append.is_some();
+        *i.prediction.borrow_mut() = append.map(|append| ReadyPrediction { revision, draft, context, appended: Some(append), shown: false });
+        i.displayed.set(true);
+        (i.on)(Said::Predicted { revision, note, append: can_append });
+    }
+}
+
+/// Tab (or a click on a visibly presented suggestion) only appends to the
+/// current draft. It never sends, confirms, or calls the model. Recheck the
+/// native text, selection, IME and exact status immediately before writing.
+unsafe fn accept(i: &Inner, revision: Option<usize>) -> bool {
+    unsafe {
+        if COMPOSES.get() || !caret_at_end(i.edit) || GetWindowTextLengthW(i.edit) > 512 { return false; }
+        let now = text(i.edit);
+        let context = *i.prediction_context.lock().unwrap();
+        let append = i.prediction.borrow().as_ref().filter(|p| p.shown && revision.is_none_or(|r| r == p.revision) && p.draft == now && p.context == context).and_then(|p| p.appended.clone());
+        let Some(append) = append else { return false };
+        forget_prediction(i);
+        let letters: Vec<u16> = append.encode_utf16().chain([0]).collect();
+        // True retains the native undo buffer; replacement is at the caret at
+        // the verified end, so selected text cannot be lost.
+        SendMessageW(i.edit, EM_REPLACESEL, Some(WPARAM(1)), Some(LPARAM(letters.as_ptr() as isize)));
+        true
     }
 }
 
@@ -320,9 +446,27 @@ pub struct TypeBox {
     thread: u32,
     window: isize,
     at: Cell<[i32; 4]>,
+    prediction_context: Arc<Mutex<PredictionContext>>,
 }
 
 impl TypeBox {
+    pub fn context(&self, context: PredictionContext) {
+        {
+            let mut now = self.prediction_context.lock().unwrap();
+            if *now == context { return; }
+            *now = context;
+        }
+        let _ = unsafe { PostMessageW(Some(HWND(self.window as *mut _)), PREDICTION_CONTEXT, WPARAM(0), LPARAM(0)) };
+    }
+
+    pub fn shown(&self, revision: usize, visible: bool) {
+        let _ = unsafe { PostMessageW(Some(HWND(self.window as *mut _)), PREDICTION_SHOWN, WPARAM(revision), LPARAM(visible as isize)) };
+    }
+
+    pub fn accept(&self, revision: usize) {
+        let _ = unsafe { PostMessageW(Some(HWND(self.window as *mut _)), PREDICTION_ACCEPT, WPARAM(revision), LPARAM(0)) };
+    }
+
     /// The user has pressed beside the text: they are still here.
     pub fn focus(&self) {
         back(self.window, true);
@@ -345,14 +489,15 @@ impl Drop for TypeBox {
 }
 
 /// `at`: its top left corner on the desktop. `hint` is there until something is typed.
-pub fn open(at: (i32, i32), sizes: Sizes, hint: &str, on: impl Fn(Said) + Send + 'static) -> Result<(TypeBox, Room)> {
+pub fn open(at: (i32, i32), sizes: Sizes, hint: &str, context: PredictionContext, on: impl Fn(Said) + Send + 'static) -> Result<(TypeBox, Room)> {
     let (tx, rx) = std::sync::mpsc::channel();
     let hint = hint.encode_utf16().collect();
+    let prediction_context = Arc::new(Mutex::new(context));
     std::thread::spawn(move || {
         let before = unsafe { GetForegroundWindow() };
         let on: Rc<dyn Fn(Said)> = Rc::new(on);
-        let made = unsafe { make(at, sizes, hint, on.clone()) };
-        let ok = made.as_ref().map(|h| (TypeBox { thread: unsafe { GetCurrentThreadId() }, window: h.0 as isize, at: Cell::default() }, ROOM.get())).map_err(|e| anyhow::anyhow!("{e:#}"));
+        let made = unsafe { make(at, sizes, hint, prediction_context.clone(), on.clone()) };
+        let ok = made.as_ref().map(|h| (TypeBox { thread: unsafe { GetCurrentThreadId() }, window: h.0 as isize, at: Cell::default(), prediction_context: prediction_context.clone() }, ROOM.get())).map_err(|e| anyhow::anyhow!("{e:#}"));
         if made.is_ok() {
             OPEN.fetch_add(1, Ordering::Relaxed);
         }
@@ -362,6 +507,7 @@ pub fn open(at: (i32, i32), sizes: Sizes, hint: &str, on: impl Fn(Said) + Send +
         let line = unsafe {
             // only now, when the ball does not wait for us any more: where Windows refuses the focus, it takes two seconds to say so
             focus(hwnd, i.edit);
+            schedule(&i);
             serve(i.edit)
         };
         unsafe {
@@ -384,7 +530,7 @@ pub fn open(at: (i32, i32), sizes: Sizes, hint: &str, on: impl Fn(Said) + Send +
     rx.recv().context("输入框的线程退出")?
 }
 
-unsafe fn make((x, y): (i32, i32), sizes: Sizes, hint: Vec<u16>, on: Rc<dyn Fn(Said)>) -> Result<HWND> {
+unsafe fn make((x, y): (i32, i32), sizes: Sizes, hint: Vec<u16>, prediction_context: Arc<Mutex<PredictionContext>>, on: Rc<dyn Fn(Said)>) -> Result<HWND> {
     unsafe {
         let module = GetModuleHandleW(None)?;
         let class = w!("sayhand line");
@@ -411,7 +557,7 @@ unsafe fn make((x, y): (i32, i32), sizes: Sizes, hint: Vec<u16>, on: Rc<dyn Fn(S
         SendMessageW(edit, WM_SETFONT, Some(WPARAM(letters[0].0.0 as usize)), Some(LPARAM(0)));
         let usual = SetWindowLongPtrW(edit, GWLP_WNDPROC, edit_proc as *const () as isize);
         USUAL.set(std::mem::transmute::<isize, WNDPROC>(usual));
-        let i = Rc::new(Inner { edit, letters, hint, sizes, on });
+        let i = Rc::new(Inner { edit, window: hwnd, prediction_context, prediction: RefCell::new(None), due: Cell::new(None), revision: Cell::new(0), displayed: Cell::new(false), letters, hint, sizes, on });
         ROOM.set(Room { wide, rows: 1, row });
         SIZE_NOW.set(0);
         place(&i, ROOM.get());
@@ -437,10 +583,19 @@ unsafe fn serve(edit: HWND) -> Option<String> {
     unsafe {
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
             // while an input method is at work it gets these keys, and they come under another name
+            if m.message == WM_KEYUP && m.hwnd == edit && VIRTUAL_KEY(m.wParam.0 as u16) == VK_TAB && ACCEPTED_TAB.replace(false) {
+                continue;
+            }
             if m.message == WM_KEYDOWN && m.hwnd == edit {
                 match VIRTUAL_KEY(m.wParam.0 as u16) {
-                    VK_ESCAPE => return None,
-                    VK_RETURN if GetKeyState(VK_SHIFT.0 as i32) >= 0 => {
+                    VK_TAB if !COMPOSES.get() && GetKeyState(VK_SHIFT.0 as i32) >= 0 && GetKeyState(VK_CONTROL.0 as i32) >= 0 && GetKeyState(VK_MENU.0 as i32) >= 0 => {
+                        if ACCEPTED_TAB.get() || inner().is_some_and(|i| accept(&i, None)) {
+                            ACCEPTED_TAB.set(true);
+                            continue;
+                        }
+                    }
+                    VK_ESCAPE if !COMPOSES.get() => return None,
+                    VK_RETURN if !COMPOSES.get() && GetKeyState(VK_SHIFT.0 as i32) >= 0 => {
                         let line = text(edit).trim().to_string();
                         if !line.is_empty() {
                             return Some(line);
@@ -460,6 +615,80 @@ unsafe fn serve(edit: HWND) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_prediction_appends_only_to_the_current_unselected_draft() {
+        use windows::Win32::UI::Controls::EM_SETSEL;
+        use windows::core::PCWSTR;
+        let said = Rc::new(RefCell::new(Vec::new()));
+        let events = said.clone();
+        let on: Rc<dyn Fn(Said)> = Rc::new(move |s| events.borrow_mut().push(s));
+        let context = Arc::new(Mutex::new(PredictionContext::default()));
+        let sizes = Sizes { all: vec![Size { wide: 112, font: 14.0, rows: 1 }, Size { wide: 320, font: 14.0, rows: 6 }], below: 300 };
+        unsafe {
+            // Native EDIT control on the runner. The parent is still fully
+            // transparent and never activated; do not send global input.
+            let hwnd = make((0, 0), sizes, Vec::new(), context.clone(), on).unwrap();
+            let _ = ShowWindow(hwnd, SW_HIDE);
+            let i = inner().unwrap();
+            let write = |s: &str| {
+                let words: Vec<u16> = s.encode_utf16().chain([0]).collect();
+                SetWindowTextW(i.edit, PCWSTR(words.as_ptr())).unwrap();
+                let n = GetWindowTextLengthW(i.edit) as usize;
+                SendMessageW(i.edit, EM_SETSEL, Some(WPARAM(n)), Some(LPARAM(n as isize)));
+                schedule(&i);
+            };
+            let ready = || {
+                predict(&i);
+                let revision = i.revision.get();
+                SendMessageW(hwnd, PREDICTION_SHOWN, Some(WPARAM(revision)), Some(LPARAM(1)));
+                revision
+            };
+            write("打开 Excel");
+            predict(&i);
+            assert!(!accept(&i, None), "not accepted before the UI has shown the suggestion");
+            let revision = ready();
+            assert!(said.borrow().iter().any(|s| matches!(s, Said::Predicted { append: true, note, .. } if note.contains("新建一个空白工作簿"))));
+            assert!(!accept(&i, Some(revision.wrapping_sub(1))), "an obsolete click must not append");
+            assert!(accept(&i, Some(revision)));
+            assert_eq!(text(i.edit), "打开 Excel，新建一个空白工作簿");
+            assert!(!accept(&i, None), "a repeated press is not another acceptance");
+            assert!(!said.borrow().iter().any(|s| matches!(s, Said::Line(_))), "acceptance does not submit");
+
+            write("打开 Excel");
+            ready();
+            SendMessageW(i.edit, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(2)));
+            assert!(!accept(&i, None), "a selection must never be replaced");
+            assert_eq!(text(i.edit), "打开 Excel");
+
+            write("打开 Excel");
+            ready();
+            COMPOSES.set(true);
+            assert!(!accept(&i, None), "IME candidate selection is untouched");
+            COMPOSES.set(false);
+
+            write("打开 Excel");
+            let revision = ready();
+            context.lock().unwrap().status = crate::input_prediction::Status::Confirm;
+            assert!(!accept(&i, Some(revision)), "a newer task status invalidates the old suggestion");
+            assert_eq!(text(i.edit), "打开 Excel");
+
+            // A real Tab key message reaches the same native loop. Enter
+            // alone submits. No external model/account or physical input.
+            context.lock().unwrap().status = crate::input_prediction::Status::Idle;
+            write("打开 Excel");
+            ready();
+            PostMessageW(Some(i.edit), WM_KEYDOWN, WPARAM(VK_TAB.0 as usize), LPARAM(1)).unwrap();
+            PostMessageW(Some(i.edit), WM_KEYUP, WPARAM(VK_TAB.0 as usize), LPARAM(1)).unwrap();
+            PostMessageW(Some(i.edit), WM_KEYDOWN, WPARAM(VK_RETURN.0 as usize), LPARAM(1)).unwrap();
+            assert_eq!(serve(i.edit).as_deref(), Some("打开 Excel，新建一个空白工作簿"));
+
+            INNER.set(None);
+            let _ = DestroyWindow(hwnd);
+            for (font, _) in &i.letters { let _ = DeleteObject((*font).into()); }
+            let _ = DeleteObject(BRUSH.take().into());
+        }
+    }
 
     #[test]
     fn it_gets_long_in_time_and_does_not_flutter() {

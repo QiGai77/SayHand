@@ -69,6 +69,7 @@ mod transcriber;
 mod tray;
 mod trouble;
 mod type_box;
+mod input_prediction;
 mod ui;
 mod vision;
 mod voice;
