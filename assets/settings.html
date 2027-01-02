@@ -144,6 +144,91 @@ input::-ms-reveal{display:none}
 .who .txt:hover{background:var(--down)}
 .who .to{position:relative;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--sub)}
 .note1{margin:18px 0 0;font-size:14px;color:var(--sub);line-height:1.55}
+/* Compact native settings list, real offline brand marks, neutral surfaces. */
+.provider-hub{display:flex;align-items:center;gap:13px;padding:12px 14px;margin-top:16px;min-height:68px;border:1px solid #e4e5e8;border-radius:14px;background:#f6f6f8;flex:none;transition:background .15s,transform .14s}
+.provider-hub:hover{background:#eeeff2}.provider-hub:active{transform:scale(.985)}
+.provider-mark{display:grid;place-items:center;flex:none;width:38px;height:38px;color:#646872}
+.provider-mark img{display:block;width:30px;height:30px;object-fit:contain;image-rendering:auto}
+.provider-generic{display:grid;place-items:center}
+.provider-hub .provider-mark{background:#fff;border-radius:10px;border:1px solid #e6e7eb;color:var(--ink)}
+.provider-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.provider-copy b{font-weight:600;line-height:1.25}.provider-copy small{font-size:12px;color:var(--sub);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.provider-hub .provider-copy b{font-size:16px}.provider-hub .provider-copy small{font-size:12px}
+.provider-section{display:flex;align-items:center;justify-content:space-between;color:var(--sub);font-size:12px;margin:18px 0 7px;flex:none}
+.provider-search{display:flex;align-items:center;background:#f3f3f5;border:1px solid #e9e9ed;border-radius:10px;padding:0 11px;margin:15px 0 9px;height:42px;flex:none;color:#777b83}
+.provider-search input{min-width:0;flex:1;height:38px;background:none;border:0;padding:0 9px;user-select:text;cursor:text}
+.provider-search:focus-within{border-color:#b8bac2;box-shadow:0 0 0 2px #e9eaed}.provider-search input:focus-visible{outline:none}
+.provider-filters{display:flex;gap:2px;flex:none;margin:0 0 11px;padding:3px;background:#f0f0f2;border-radius:9px}.provider-filters button{flex:1;text-align:center;min-height:30px;border-radius:7px;font-size:13px;color:var(--sub);white-space:nowrap}.provider-filters button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px #00000012;color:var(--ink);font-weight:600}
+/* Glass-lens honeycomb. Hit targets remain fixed; only the decorative
+   glass and logo respond to the pointer, never the actual button position. */
+main.provider-catalog{padding-left:25px;padding-right:25px;background:linear-gradient(180deg,#fff 0%,#fcfdff 34%,#fff 100%)}
+.provider-catalog>header{margin-left:0;margin-right:0}
+.provider-catalog h1{font-size:27px;letter-spacing:-.55px;font-weight:650;min-width:0}
+.catalog-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.catalog-layout{display:flex;align-items:center;gap:2px;flex:none;padding:3px;border:1px solid #e2e6ed;background:#eef0f5;border-radius:12px;box-shadow:inset 0 1px 3px #1929430b}
+.catalog-layout button{width:36px;height:32px;border-radius:9px;display:grid;place-items:center;color:#777f8c;cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
+.catalog-layout button[aria-pressed=true]{background:#fff;color:#222e42;box-shadow:0 1px 3px #111d3320}
+.catalog-layout button:focus-visible{outline:2px solid #466c9e;outline-offset:-2px}
+.catalog-layout svg{width:19px;height:19px;display:block}
+@media(max-width:390px){.provider-catalog h1{font-size:24px}.catalog-layout button{width:31px;height:30px}}
+@media(prefers-reduced-motion:reduce){.catalog-layout button{transition:none}}
+
+.provider-catalog .note1{font-size:13px;color:#737986}
+.provider-catalog .provider-search{border-radius:15px;background:linear-gradient(180deg,#fff,#f7f8fb);box-shadow:0 2px 8px #14193608,inset 0 1px 0 #fff;border:1px solid #e1e5ed}
+.provider-catalog .provider-filters{background:#edf0f5a8;box-shadow:inset 0 1px 4px #18243a0c;border:1px solid #e8ebf1;border-radius:12px}
+.provider-catalog .provider-filters button{border-radius:9px}
+.provider-catalog .provider-section{font-size:12px;letter-spacing:.05px;padding:0 3px}
+.provider-grid{position:relative;min-height:90px;overflow:auto;scrollbar-width:thin;scrollbar-color:#c9cfda transparent;flex:1 1 auto;margin:0 -4px;padding:2px 4px 14px;container-type:inline-size;scroll-padding-block:12px;border-radius:23px;background:radial-gradient(ellipse at 13% 20%,#dfe7f887,transparent 58%),radial-gradient(ellipse at 94% 45%,#ece5f6b0,transparent 60%),linear-gradient(145deg,#f7f9fc,#e9edf5 60%,#f9fbfd);box-shadow:inset 0 0 0 1px #e9edf4,inset 0 1px 1px #fff}
+.honeycomb{--cell:min(112px,calc((100cqw - 20px)/3));--gap:6px;--overlap:calc(var(--cell)*.16);padding:10px 3px 8px;display:flex;flex-direction:column;align-items:center}
+.honey-row{display:flex;gap:var(--gap);justify-content:center;align-items:center;width:100%;flex:none}
+.honey-row+.honey-row{margin-top:calc(-1 * var(--overlap))}
+.provider-tile{position:relative;isolation:isolate;flex:none;width:var(--cell);aspect-ratio:112/124;display:grid;place-items:center;text-align:center;min-width:0;cursor:pointer;clip-path:polygon(50% 0,100% 13%,100% 85%,50% 100%,0 85%,0 13%);-webkit-tap-highlight-color:transparent;--lens-scale:1;--shine-x:35%;--shine-y:18%;--glow:0}
+.honey-content{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;min-width:0;pointer-events:none;perspective:350px}
+.glass-lens{width:69px;height:69px;border-radius:50%;position:relative;display:grid;place-items:center;isolation:isolate;transform:scale(var(--lens-scale));transition:transform .23s cubic-bezier(.18,1.45,.45,1),box-shadow .18s ease;border:1px solid #ffffffc9;background:radial-gradient(ellipse at var(--shine-x) var(--shine-y),#fff 0%,#ffffffc7 19%,#ffffff2b 48%,transparent 70%),linear-gradient(150deg,#fff9 0%,#eef2fadb 36%,#d7e0edaa 72%,#f6f8ffec 100%);box-shadow:inset 0 1.5px 2px #fff,inset 0 -2px 5px #a5b5ce5c,inset -2px -1px 8px #c0cce46b,0 5px 12px #2b456522,0 1px 2px #52658436}
+.glass-lens::before{content:"";position:absolute;inset:2px;border-radius:inherit;pointer-events:none;border:1px solid transparent;background:conic-gradient(from 206deg,#c0d2ed90,#fff0 20%,#fff 38%,#fff0 56%,#b8c7e67a 78%,#c0d2ed90) border-box;-webkit-mask:linear-gradient(#fff 0 0) padding-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.glass-lens::after{content:"";position:absolute;inset:2px;border-radius:inherit;pointer-events:none;background:radial-gradient(circle at var(--shine-x) var(--shine-y),#fff 0%,#ffffff60 23%,transparent 54%);opacity:calc(.12 + var(--glow)*.6);z-index:-1}
+.provider-tile .provider-mark{width:42px;height:42px}.provider-tile .provider-mark img{width:36px;height:36px;object-fit:contain;filter:drop-shadow(0 1px 1px #2130471a)}
+.provider-tile .provider-copy{flex:none;width:88%;gap:1px;align-items:center;justify-content:center}
+.provider-tile b{font-size:12px;max-width:100%;line-height:1.17;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#263145;font-weight:650}
+.provider-tile small{font-size:10px;line-height:1.1;color:#6c7689;max-width:100%}
+.provider-tile:hover .glass-lens,.provider-tile:focus-visible .glass-lens{box-shadow:inset 0 1.5px 2px #fff,inset 0 -2px 5px #a5b5ce5c,0 7px 15px #5273ac3b,0 0 0 2px #91adce9e}
+.provider-tile:hover b,.provider-tile:focus-visible b{color:#1b4a82}
+.provider-tile:focus-visible{outline:none}
+.provider-tile:focus-visible .glass-lens{outline:2px solid #2f568c;outline-offset:3px}
+.provider-tile:active .glass-lens{transform:scale(.94)}
+.honey-entry{animation:honey-arrive .52s cubic-bezier(.16,1,.3,1) backwards;animation-delay:var(--delay)}
+@keyframes honey-arrive{0%{opacity:0;transform:translateY(13px) scale(.72)}70%{opacity:1;transform:translateY(-2px) scale(1.035)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@media (max-width:390px){main.provider-catalog{padding-left:18px;padding-right:18px}.glass-lens{width:62px;height:62px}.provider-tile .provider-mark{width:36px;height:36px}.provider-tile .provider-mark img{width:31px;height:31px}.provider-tile b{font-size:11px}.honey-content{gap:7px}}
+@media(prefers-reduced-motion:reduce){.honey-entry{animation:none}.glass-lens{transition:none;transform:none!important}}
+/* Second presentation, same provider IDs and native model/credentials flow. */
+.provider-grid.is-list{background:linear-gradient(155deg,#f5f7fb,#fdfdff 62%);box-shadow:inset 0 0 0 1px #e9ecf1;border-radius:18px;padding:4px 8px}
+.provider-list{display:flex;flex-direction:column}
+.provider-grid.is-list .provider-list-row{display:flex;width:100%;height:auto;min-height:57px;aspect-ratio:auto;clip-path:none;align-items:center;gap:12px;justify-content:flex-start;text-align:left;padding:8px 9px;border-bottom:1px solid #e4e8ef;border-radius:10px;transition:background .18s}
+.provider-grid.is-list .provider-list-row:last-child{border-bottom:0}
+.provider-grid.is-list .provider-list-row:hover{background:#eaf0fa}
+.provider-grid.is-list .provider-list-row:focus-visible{outline:2px solid #5275a4;outline-offset:-2px}
+.provider-grid.is-list .row-brand{width:38px;height:38px;display:grid;place-items:center;flex:none;border-radius:50%;background:linear-gradient(145deg,#fff,#ebf0f8);box-shadow:inset 0 1px 2px #fff,0 1px 3px #20375220;border:1px solid #fff}
+.provider-grid.is-list .provider-mark{width:32px;height:32px}.provider-grid.is-list .provider-mark img{width:24px;height:24px}
+.provider-grid.is-list .provider-copy{flex:1;align-items:flex-start;width:auto;gap:3px}
+.provider-grid.is-list .provider-copy b{font-size:14px;font-weight:600;line-height:1.2}
+.provider-grid.is-list .provider-copy small{font-size:11px;line-height:1.1}
+.provider-grid.is-list .provider-chevron{color:#8491a7;flex:none;display:grid;place-items:center}
+@media(prefers-reduced-motion:reduce){.provider-grid.is-list .provider-list-row{transition:none}}
+.provider-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;margin-top:6px;flex:none;border-top:1px solid var(--line);font-size:12px;color:var(--sub)}
+.provider-bottom .go{width:auto;min-height:40px;padding:0 14px;font-size:13px;border-radius:10px}
+.provider-banner{display:flex;align-items:center;gap:12px;margin-top:15px;padding:12px;background:#f6f6f8;border:1px solid #e8e8ec;border-radius:12px;flex:none}
+.provider-banner .provider-copy b{font-size:16px}.provider-banner .provider-copy small{font-size:12px}
+.provider-links{display:flex;gap:10px;align-items:center;font-size:12px;margin-top:7px;flex:none}.provider-links .txt{font-size:12px;text-decoration:underline;text-underline-offset:3px}.provider-links .muted{color:var(--sub);font-size:11px;flex:1}
+.provider-model-tools{display:flex;align-items:center;justify-content:space-between;min-height:27px;font-size:12px;color:var(--sub);gap:8px}
+.provider-model-tools .txt{font-size:12px;color:#385a96;padding:0 5px}
+.provider-model-tools .txt:disabled{color:#a9adb7}
+.provider-inline-empty{font-size:13px;color:var(--sub);padding:14px 3px;line-height:1.5}
+.provider-saved{padding:0 3px;min-height:20px;max-height:315px;overflow:auto;flex:0 1 auto}
+.saved-provider-copy{display:flex;align-items:center;gap:10px;width:100%;min-width:0}.saved-provider-copy .provider-copy{overflow:hidden;text-overflow:ellipsis}.saved-provider-copy .provider-copy>span{overflow:hidden;text-overflow:ellipsis}.saved-provider-copy .provider-mark{width:30px;height:30px}.saved-provider-copy .provider-mark img{width:24px;height:24px}.provider-saved .who{border-bottom:1px solid var(--line);padding:4px 0}.provider-saved .who:last-child{border:0}
+.provider-catalog>.provider-grid{min-height:90px}
+main.provider-service{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#d5d7dc transparent}
+.provider-service #c-url{font-size:12px;padding-right:12px;font-family:ui-monospace,"Cascadia Code","Consolas",monospace}
+@media(prefers-reduced-motion:reduce){.provider-hub,.provider-tile{transition:none}}
+
 .form{margin-top:18px;display:grid;gap:10px;flex:none}
 .form .field{margin:0;padding-left:16px}
 .form label{width:66px;flex:none;color:var(--sub);font-size:14px}
@@ -298,15 +383,20 @@ main.advanced>header{display:none}
 <main id="page"></main>
 <script>
 "use strict";
+const PROVIDER_WORDS = {
+  zh: { catalog:"模型渠道", browse:"浏览渠道目录", catalogSub:"选择渠道，填写密钥，再获取可用模型。", search:"搜索渠道或地址", all:"全部", official:"官方", gateway:"聚合", local:"本地", configured:"已添加的渠道", emptyProviders:"还没有添加渠道。可使用现成模板或自定义地址。", customEndpoint:"自定义地址", noMatch:"没有匹配的渠道，试试其他关键词。", matching:n=>n+" 个渠道", docs:"官方文档", keyPage:"获取 API Key", localEndpoint:"本地服务 · 可选密钥", cloudEndpoint:"云端服务 · 使用你的密钥", template:"预填模板，地址可修改", getModels:"获取模型", fetching:"获取中…", countModels:n=>"获取到 "+n+" 个模型", listHint:"列表只读，测试可能产生调用费用。", modelHint:"获取后选择，或手动输入模型 ID", unknownList:"未获取模型列表", authHint:"密钥不会带到新的服务地址。", defaultCustom:"手动配置服务",addTemplate:"添加模型渠道", roleSpeech:"听写", roleWork:"操作模型" },
+  en: { catalog:"Model providers", browse:"Browse provider catalog", catalogSub:"Choose a provider, enter your own key, then fetch available models.", search:"Search providers or addresses", all:"All", official:"Official", gateway:"Gateway", local:"Local", configured:"Added providers", emptyProviders:"No providers yet. Choose a template or a custom endpoint.", customEndpoint:"Custom endpoint", noMatch:"No matching providers. Try another search.", matching:n=>n+" providers", docs:"Official docs", keyPage:"Get API key", localEndpoint:"Local endpoint · key optional", cloudEndpoint:"Cloud endpoint · bring your key", template:"Prefilled; address is editable", getModels:"Fetch models", fetching:"Fetching…", countModels:n=>n+" models found", listHint:"Listing is read-only; model tests may incur usage.", modelHint:"Fetch or enter model ID manually", unknownList:"Model list not fetched", authHint:"Keys do not move to another service address.", defaultCustom:"Manual service setup",addTemplate:"Add model provider", roleSpeech:"Transcription", roleWork:"Operation model" }
+};
+const pw = (key) => PROVIDER_WORDS[state.lang][key];
 const NAMES = { deepseek: "DeepSeek", api: "OpenAI", gpt: "GPT" };
 const WORDS = {
   zh: {
     plan: "ChatGPT 订阅", next: "继续", skip: "跳过", start: "开始", back: "返回", cancel: "取消",
     connect: "连接", connecting: "正在连接…", connected: "已连接", getKey: "获取 API Key", paste: "粘贴", privacy: "隐私", browser: "在浏览器中继续", best: "推荐", usage: "管理用量", swap: "更换", cut: "断开连接", out: "退出登录",
-    work: "操作模型", hear: "听写模型", custom: "自定义", customApi: "自定义 API", unset: "未设置", noHear: "订阅不含听写", oneMore: "还差这一步", planOneMore: "ChatGPT 订阅已连接。\n订阅不含听写，还差这一步。", needKey: "ChatGPT 订阅不含听写，需要一个 API Key", shared: "和操作模型共用", typeOnly: "先不设置，用打字", tryType: "点小球打字",
+    work: "操作模型", hear: "听写模型", custom: "更多", customApi: "更多模型渠道", unset: "未设置", noHear: "订阅不含听写", oneMore: "还差这一步", planOneMore: "ChatGPT 订阅已连接。\n订阅不含听写，还差这一步。", needKey: "ChatGPT 订阅不含听写，需要一个 API Key", shared: "和操作模型共用", typeOnly: "先不设置，用打字", tryType: "点小球打字",
     signin: "登录", loginBad: "登录失败", again: "重试", other: "换个账号", team: "团队账号可能被管理员限制", url: "地址", modelName: "模型名", choose: "选择或搜索", listing: "正在获取…", noList: "没有取到模型列表，请手动填写", noModel: "选择模型", addService: "添加服务商", label: "名称", edit: "编辑", save: "保存",
     dropSure: (name) => `删除 ${name}？`, dropped: (then) => "会停下正在做的事，" + then.map(([side, who]) => (who ? `${side}改用 ${who}` : `${side}变为未设置`)).join("，"), test: "测试", testing: "正在测试…", use: "使用",
-    speed: "响应速度", "more-plan": "快速更耗订阅额度", "more-api": "快速费用更高", "no-account": "订阅账户不支持快速模式", "no-project": "API 项目不支持快速模式", "no-now": "快速暂时不可用", normal: "普通", quick: "快速", about: "说明", pointer: "鼠标移动速度", slow: "慢", fast: "快", language: "语言", prefs: "自定义指令", reset: "恢复默认", resetSure: "恢复全部设置，包括进阶设置？", restore: "恢复", restored: "已恢复", version: (v) => "版本 " + v, update: (v) => "更新到 " + v, agent: "让 AI 帮你改", copied: "已复制",
+    speed: "响应速度", "more-plan": "快速更耗订阅额度", "more-api": "快速费用更高", "no-account": "订阅账户不支持快速模式", "no-project": "API 项目不支持快速模式", "no-now": "快速暂时不可用", normal: "普通", quick: "快速", about: "说明", pointer: "鼠标移动速度", slow: "慢", fast: "快", language: "语言", prefs: "自定义指令", workflows: "工作流记忆", workflowHelp: "完成真实操作后，输入或按住说话说“记住流程：名称”。下次直接输入流程名称，或“使用流程：名称”。仅保存可复用步骤，不保存坐标或输入内容。", noWorkflow: "还没有保存的流程", forgetWorkflow: "忘记该流程？", forgetOne: "忘记", clearWorkflows: "清空全部流程", clearWorkflowsSure: "清除全部工作流记忆？", workflowSteps: (n) => n + " 个步骤", workflowInput: "输入本次指定的内容（旧输入未保存）", workflowActions: {click:"点击",double_click:"双击",right_click:"右击",open_app:"打开应用",hotkey:"快捷键",scroll:"滚动",type_text:"输入"}, reset: "恢复默认", resetSure: "恢复全部设置，包括进阶设置？", restore: "恢复", restored: "已恢复", version: (v) => "版本 " + v, update: (v) => "更新到 " + v, agent: "让 AI 帮你改", copied: "已复制",
     ear: "持续聆听", live: "GPT-Live", letters: "Transcribe",
     mic: "麦克风", mics: "系统默认", nomic: "没有麦克风", quiet: "没有声音", way: "说话方式", key: "按住说话", open: "持续聆听", hot: "快捷键", press: "按下想用的键", badkey: "这个键不能用",
     tryKey: (k) => ["按住 ", k, " 说话"], tryOpen: "说句话试试", add: "添加", drop: "删除", whole: "展开", done: "完成", left: (n) => `还能写 ${n} 字`, over: (n) => `超出 ${n} 字`, tooMuch: (n, most) => `共 ${n} 字，只用前 ${most} 字`, giveUp: "放弃这次修改？", giveUpYes: "放弃", clearPrefs: "清空自定义指令", clearLog: "清空使用记录", sureP: "清空自定义指令？", sureL: "清空使用记录？", clear: "清空",
@@ -336,10 +426,10 @@ const WORDS = {
   en: {
     plan: "ChatGPT plan", next: "Continue", skip: "Skip", start: "Start", back: "Back", cancel: "Cancel",
     connect: "Connect", connecting: "Connecting…", connected: "Connected", getKey: "Get an API key", paste: "Paste", privacy: "Privacy", browser: "Continue in your browser", best: "Recommended", usage: "Manage usage", swap: "Change", cut: "Disconnect", out: "Sign out",
-    work: "Action model", hear: "Speech model", custom: "Custom", customApi: "Custom API", unset: "Not set", noHear: "Not part of the plan", oneMore: "One more step", planOneMore: "ChatGPT plan connected.\nIt doesn’t include speech: one more step.", needKey: "The ChatGPT plan doesn’t include speech. It needs an API key", shared: "Same key as the action model", typeOnly: "Not now, I’ll type", tryType: "Click the ball and type",
+    work: "Action model", hear: "Speech model", custom: "More", customApi: "More providers", unset: "Not set", noHear: "Not part of the plan", oneMore: "One more step", planOneMore: "ChatGPT plan connected.\nIt doesn’t include speech: one more step.", needKey: "The ChatGPT plan doesn’t include speech. It needs an API key", shared: "Same key as the action model", typeOnly: "Not now, I’ll type", tryType: "Click the ball and type",
     signin: "Sign in", loginBad: "Sign-in failed", again: "Try again", other: "Use another account", team: "Team accounts may be restricted by their admin", url: "Address", modelName: "Model", choose: "Choose or search", listing: "Loading…", noList: "No list of models here. Enter the name", noModel: "Choose a model", addService: "Add a provider", label: "Name", edit: "Edit", save: "Save",
     dropSure: (name) => `Delete ${name}?`, dropped: (then) => "Stops what it is doing. " + then.map(([side, who]) => (who ? `${side} changes to ${who}` : `${side} will not be set`)).join(". "), test: "Test", testing: "Testing…", use: "Use it",
-    speed: "Response speed", "more-plan": "Fast uses more of your plan", "more-api": "Fast costs more", "no-account": "No fast mode on this plan", "no-project": "No fast mode in this project", "no-now": "Unavailable for now", normal: "Normal", quick: "Fast", about: "More about this", pointer: "Pointer speed", slow: "Slow", fast: "Fast", language: "Language", prefs: "Custom instructions", reset: "Reset", resetSure: "Restore all, advanced settings too?", restore: "Restore", restored: "Restored", version: (v) => "Version " + v, update: (v) => "Update to " + v, agent: "Let your AI change it", copied: "Copied",
+    speed: "Response speed", "more-plan": "Fast uses more of your plan", "more-api": "Fast costs more", "no-account": "No fast mode on this plan", "no-project": "No fast mode in this project", "no-now": "Unavailable for now", normal: "Normal", quick: "Fast", about: "More about this", pointer: "Pointer speed", slow: "Slow", fast: "Fast", language: "Language", prefs: "Custom instructions", workflows: "Workflow memory", workflowHelp: "After a completed real task, type /learn NAME. Next time type the name or /workflow NAME. Only reusable steps are kept, never coordinates or typed values.", noWorkflow: "No saved workflows", forgetWorkflow: "Forget this workflow?", forgetOne: "Forget", clearWorkflows: "Clear workflows", clearWorkflowsSure: "Clear all saved workflows?", workflowSteps: (n) => n + " steps", workflowInput: "Enter the current value (previous text not stored)", workflowActions: {click:"Click",double_click:"Double-click",right_click:"Right-click",open_app:"Open app",hotkey:"Hotkey",scroll:"Scroll",type_text:"Type"}, reset: "Reset", resetSure: "Restore all, advanced settings too?", restore: "Restore", restored: "Restored", version: (v) => "Version " + v, update: (v) => "Update to " + v, agent: "Let your AI change it", copied: "Copied",
     ear: "Just talk", live: "GPT-Live", letters: "Transcribe",
     mic: "Microphone", mics: "System default", nomic: "No microphone", quiet: "No sound", way: "How to talk", key: "Hold to talk", open: "Just talk", hot: "Shortcut", press: "Press a key", badkey: "This key can’t be used",
     tryKey: (k) => ["Hold ", k, " and talk"], tryOpen: "Just talk", add: "Add", drop: "Delete", whole: "Open", done: "Done", left: (n) => `${n} characters left`, over: (n) => `${n} characters too many`, tooMuch: (n, most) => `${n} characters, only the first ${most} are used`, giveUp: "Discard this change?", giveUpYes: "Discard", clearPrefs: "Clear custom instructions", clearLog: "Clear history", sureP: "Clear custom instructions?", sureL: "Clear history?", clear: "Clear",
@@ -551,7 +641,7 @@ function fitting(all, typed) {
   return [0, 1, 2].flatMap((k) => each.filter(([h]) => h === k).map(([, x]) => x));
 }
 // What a service is called unless the user calls it something else.
-const KNOWN = [["openrouter.ai", "OpenRouter"], ["siliconflow.cn", "硅基流动", "SiliconFlow"], ["siliconflow.com", "硅基流动", "SiliconFlow"], ["aliyuncs.com", "阿里云百炼", "Alibaba Cloud"], ["volces.com", "火山方舟", "Volcengine"], ["moonshot.cn", "Kimi"], ["moonshot.ai", "Kimi"], ["bigmodel.cn", "智谱", "Zhipu"], ["googleapis.com", "Gemini"], ["anthropic.com", "Claude"], ["openai.com", "OpenAI"], ["deepseek.com", "DeepSeek"], ["groq.com", "Groq"], ["x.ai", "xAI"], ["mistral.ai", "Mistral"], ["together.xyz", "Together"], ["localhost:11434", "Ollama"], ["localhost:1234", "LM Studio"]];
+const KNOWN = [["openrouter.ai", "OpenRouter"], ["siliconflow.cn", "硅基流动", "SiliconFlow"], ["siliconflow.com", "硅基流动", "SiliconFlow"], ["aliyuncs.com", "阿里云百炼", "Alibaba Cloud"], ["volces.com", "火山方舟", "Volcengine"], ["moonshot.cn", "Kimi"], ["moonshot.ai", "Kimi"], ["bigmodel.cn", "智谱", "Zhipu"], ["googleapis.com", "Gemini"], ["anthropic.com", "Claude"], ["openai.com", "OpenAI"], ["deepseek.com", "DeepSeek"], ["groq.com", "Groq"], ["x.ai", "xAI"], ["mistral.ai", "Mistral"], ["together.xyz", "Together"], ["localhost:3425", "Magpie"], ["localhost:11434", "Ollama"], ["localhost:1234", "LM Studio"]];
 function called(url, id) {
   let host = "";
   try { host = new URL(url.trim()).host.replace(/^(127\.0\.0\.1|\[::1\])(?=:|$)/, "localhost"); } catch { return ""; }
@@ -561,6 +651,150 @@ function called(url, id) {
   while (is(n > 1 ? `${name} ${n}` : name)) n++;
   return n > 1 ? `${name} ${n}` : name;
 }
+const presetName = (p) => state.lang === "zh" ? p.zh : p.en;
+const presetFor = (side, id) => (state.provider_presets || []).find(p => p.id === id && p[side]);
+// Bundled brand SVGs, offline only. See docs/third-party/provider-logos.md.
+const BRAND_LOGOS = {
+  "magpie": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NCA0NCI+PHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMS41IDUuNUMxLjMgNS43IDEuMiA2LjUgMS4yIDYuOUMxLjIgNi45IDEuMiA3IDEuMiA3LjFDMS4xIDcuNCAxLjMgOCAxLjQgOC4zQzEuNCA4LjQgMS41IDguNSAxLjUgOC43QzEuNSA4LjkgMS43IDkgMS44IDkuM0MyLjIgOS45IDIuMiAxMCAyLjMgMTAuMUMyLjQgMTAuMiAyLjUgMTAuMyAyLjYgMTAuNUMyLjggMTAuOCAzIDExLjEgMy4yIDExLjNDMy4zIDExLjMgMy40IDExLjYgMy42IDExLjhDMy44IDEyIDQuMSAxMi40IDQuMiAxMi41QzQuNyAxMyA1LjIgMTMuNyA1LjQgMTMuOUM2IDE0LjUgNi41IDE1LjEgNi43IDE1LjNDNi43IDE1LjQgNi45IDE1LjUgNi45IDE1LjdDNy4zIDE1LjkgNy43IDE2LjUgNy45IDE2LjhDNy45IDE2LjggOCAxNi45IDggMTYuOUM4LjEgMTYuOSA4LjIgMTcuMiA4LjIgMTcuM0M4LjIgMTcuMyA4LjEgMTcuMiA4LjEgMTcuMUM3LjkgMTYuOSA3LjkgMTYuOSA3LjYgMTYuNkM3LjUgMTYuNSA3LjQgMTYuNSA3LjQgMTYuM0M3LjIgMTYuMiA2LjcgMTUuNyA2LjMgMTUuMkM2LjEgMTUuMSA2IDE0LjkgNiAxNC45QzUuOSAxNC44IDUuNyAxNC43IDUuNyAxNC42QzUuNiAxNC41IDUuNCAxNC4zIDUuMyAxNC4yQzUuMSAxNC4xIDQuOSAxMy44IDQuNyAxMy41QzQuNSAxMy4zIDQuMiAxMy4xIDQuMSAxMi45QzQuMSAxMi45IDMuOCAxMi43IDMuOCAxMi41QzMuNSAxMi4zIDMgMTEuOCAyLjggMTEuNEMxLjggMTAuNSAwLjkgOS42IDAuNyA5LjZDMC42IDkuNyAwLjYgOS44IDAuNSAxMEMwLjUgMTAuMSAwLjYgMTAuMiAwLjUgMTAuM0MwLjUgMTAuNCAwLjYgMTAuNSAwLjYgMTAuNkMwLjUgMTAuNyAwLjUgMTAuOSAwLjYgMTFDMC41IDExLjEgMC42IDExLjQgMC42IDExLjVDMC45IDEyLjkgMS4zIDEzLjggMi44IDE0LjlDMi45IDE1LjEgMy4zIDE1LjMgMy40IDE1LjRDMy40IDE1LjUgMy42IDE1LjYgMy43IDE1LjdDNC4yIDE2IDYuNCAxNy44IDcgMTguNEM3LjQgMTguOCA3LjQgMTguOCA3LjUgMTguOUM3LjYgMTkgNy43IDE5IDcuNyAxOS4xQzcuNyAxOS4yIDcuOCAxOS4yIDcuOSAxOS4yQzcuOSAxOS4zIDguMSAxOS40IDguMSAxOS41QzguMiAxOS42IDguMiAxOS43IDguMyAxOS43QzguMyAxOS43IDguMyAxOS43IDguMiAxOS43QzguMiAxOS42IDguMSAxOS42IDggMTkuNkM3LjkgMTkuNSA3LjkgMTkuNCA3LjggMTkuNEM3LjcgMTkuMyA3LjYgMTkuMiA3LjYgMTkuMkM3LjYgMTkuMSA3LjUgMTkgNy4zIDE4LjlDNy4yIDE4LjkgNi45IDE4LjYgNi43IDE4LjRDNi4xIDE3LjggNC41IDE2LjYgMy41IDE2QzMuNCAxNS44IDMgMTUuNiAyLjkgMTUuNUMyLjYgMTUuMyAxLjUgMTQuNiAwLjkgMTQuM0MwLjcgMTQuMSAwLjYgMTQuMSAwLjYgMTQuMkMwLjUgMTQuNSAwLjggMTUuOSAwLjkgMTYuMUMwLjkgMTYuMiAxIDE2LjIgMC45IDE2LjNDMS4yIDE2LjggMS45IDE3LjYgMi43IDE4LjNDMi44IDE4LjUgNCAxOS4yIDQuNyAxOS41QzYuMiAyMC41IDYuNiAyMC43IDcuNCAyMS41QzguMiAyMi4yIDguNyAyMi43IDkuMyAyMy42QzkuNSAyNC4xIDkuOSAyNC40IDEwLjMgMjUuM0MxMC40IDI1LjUgMTAuNSAyNS44IDEwLjUgMjUuOEMxMC43IDI1LjggMTAuOCAyNS43IDExIDI1LjRDMTEuNiAyNSAxMS45IDI0LjYgMTIuMyAyNC4zQzEyLjggMjQgMTMgMjMuOCAxMyAyMy43QzEzLjEgMjMuNyAxMy4xIDIzLjggMTMgMjRDMTIgMjQuOCAxMSAyNiAxMC4yIDI2LjlDMTAuMSAyNy4xIDkuOSAyNy41IDkuNyAyNy43QzkuNSAyNy44IDkuNCAyOCA5LjQgMjhDOS40IDI4IDkuMyAyOC4zIDkuMSAyOC41QzguNiAyOS4yIDcuNyAzMC44IDcuNyAzMC45QzcuNyAzMSA3LjggMzEgOC4zIDMwLjhDOSAzMC40IDkuNSAzMC4yIDEwLjQgMzBDMTEuNyAyOS42IDEyLjUgMjkuNiAxMS42IDMwQzEwLjUgMzAuMiA5LjcgMzAuNiA5LjIgMzEuMkM4LjggMzEuNyA4LjggMzEuNyA5LjMgMzEuN0MxMC4xIDMxLjggMTAuOSAzMS45IDExLjYgMzIuMkMxMi44IDMyLjcgMTMuNSAzMy4xIDE1LjUgMzQuOEMxNi40IDM1LjUgMTcuMyAzNi4yIDE3LjggMzYuNEMxNy45IDM2LjUgMTguMSAzNi43IDE4LjIgMzYuOEMxOS4xIDM3LjMgMjEuMiAzOC4xIDIyLjMgMzguM0MyMi40IDM4LjMgMjIuNyAzOC4zIDIyLjggMzguM0MyMi44IDM4LjUgMjMgMzguNSAyMyAzOC41QzIzLjEgMzguNSAyMy4yIDM4LjUgMjMuMyAzOC41QzIzLjYgMzguNiAyNS45IDM4LjYgMjYuMSAzOC41QzI2LjIgMzguNSAyNi4zIDM4LjUgMjYuNCAzOC41QzI2LjUgMzguNSAyNi42IDM4LjUgMjYuNyAzOC4zQzI2LjcgMzguMyAyNyAzOC4zIDI3LjEgMzguM0MyOC4zIDM4LjEgMzAuMiAzNy4zIDMxLjQgMzYuN0MzMS41IDM2LjcgMzEuNyAzNi40IDMxLjggMzYuNEMzMi4yIDM2LjIgMzMuMiAzNS40IDMzLjQgMzUuMkMzNC4yIDM0LjUgMzUuNSAzMyAzNS44IDMyLjZDMzUuOCAzMi41IDM2IDMyLjIgMzYuMSAzMkMzNi40IDMxLjggMzYuNiAzMS40IDM2LjYgMzEuMkMzNi43IDMxLjEgMzYuOCAzMC45IDM2LjkgMzAuOEMzNy4yIDMwLjQgMzcuNSAyOS42IDM3LjcgMjkuMkMzNy43IDI5LjEgMzcuOCAyOC43IDM3LjkgMjguN0MzOC4xIDI4LjUgMzguNCAyNy4xIDM4LjUgMjYuOEMzOSAyNS4yIDM5LjEgMjMuNyAzOSAyMi40QzM5IDIyLjIgMzguOSAyMS45IDM4LjkgMjEuOEMzOC45IDIxLjcgMzguOSAyMS42IDM4LjkgMjEuNEMzOC42IDIwLjUgMzguNSAxOS45IDM4LjIgMTlDMzcuOSAxOC41IDM3LjUgMTcuNSAzNy4zIDE3LjJDMzcgMTYuOCAzNi44IDE1LjggMzYuOCAxNS4yQzM2LjggMTMuOCAzNy43IDEyLjcgMzkuNiAxMi4yQzQwLjEgMTIuMSA0MS4zIDExLjggNDIuMSAxMS43QzQzLjUgMTEuNSA0My41IDExLjUgNDMuNCAxMS4zQzQyLjkgMTAuNyA0MC45IDkuOSAzOS4yIDkuN0MzNy45IDkuNSAzOC4xIDkuNSAzNy42IDlDMzcgOC42IDM2LjQgOCAzNiA3LjlDMzYgNy44IDM1LjggNy44IDM1LjcgNy43QzM1LjEgNy4zIDM0LjIgNyAzMy4xIDYuOUMzMi42IDYuNyAzMS42IDYuOSAzMSA3QzI5LjYgNy4zIDI4LjMgOCAyNy4zIDkuMkMyNi43IDkuOCAyNi4yIDEwLjggMjUuNyAxMS43QzI1LjUgMTIuMSAyNC44IDEzLjQgMjQuNyAxMy43QzI0LjYgMTMuOSAyNC41IDE0LjEgMjQuMSAxNC43QzIzLjUgMTUuNyAyMi4xIDE2LjkgMjAuNiAxNy44QzIwLjUgMTggMjAuMyAxOC4yIDIwLjEgMTguM0MxOS43IDE4LjUgMTkuNCAxOC44IDE5LjEgMTlDMTguOSAxOS4xIDE4LjcgMTkuMyAxOC41IDE5LjRDMTggMTkuOCAxNy4yIDIwLjMgMTcgMjAuNUMxNi45IDIwLjUgMTYuOCAyMC42IDE2LjcgMjAuN0MxNi4zIDIwLjggMTYuMSAyMC45IDE2IDIwLjlDMTUuNSAyMC44IDE0LjkgMjAuNSAxNC4yIDIwLjJDMTMuNyAxOS44IDEyLjcgMTguOSAxMi40IDE4LjZDMTIuMyAxOC41IDEyLjIgMTguNCAxMi4xIDE4LjJDMTEuOSAxOCAxMS4yIDE3LjEgMTEgMTYuNkMxMC45IDE2LjUgMTAuOCAxNi40IDEwLjcgMTYuM0MxMC43IDE2LjIgMTAuNiAxNi4xIDEwLjYgMTUuOUMxMC41IDE1LjkgMTAuNCAxNS43IDEwLjQgMTUuNkMxMC4zIDE1LjUgMTAuMiAxNS4yIDEwLjEgMTVDMTAgMTQuOCA5LjggMTQuNCA5LjcgMTQuMkM5LjYgMTQgOS41IDEzLjcgOS40IDEzLjZDOS40IDEzLjQgOS4zIDEzLjIgOS4yIDEzQzkuMiAxMi44IDkgMTIuNiA5IDEyLjVDOC45IDEyLjMgOC43IDEyLjEgOC43IDEyQzguNyAxMiA4LjUgMTEuNyA4LjUgMTEuN0M4LjMgMTEuMiA4LjIgMTAuOSA3LjUgMTBDNi40IDguMyA0LjIgNi40IDIuNyA1LjhDMiA1LjUgMS42IDUuNCAxLjUgNS41Wk0yOC40IDE2LjdDMjkuMiAxNi45IDI5LjcgMTcuMiAyOS45IDE3LjdDMzAuMSAxOC4yIDMwIDE4LjkgMjkuNiAxOS40QzI5LjIgMTkuOSAyOC4yIDIwLjkgMjcuNiAyMS4yQzI2LjggMjEuNyAyNS4zIDIyLjQgMjQuMiAyMi43QzIzLjkgMjIuOCAyMy42IDIyLjkgMjMuNSAyMi45QzIyLjggMjMuMiAyMC43IDIzLjcgMTkuNiAyNEMxOSAyNC4yIDE4LjQgMjQuMyAxOC4xIDI0LjRDMTcuOSAyNC40IDE2LjEgMjQuOSAxNS4zIDI1LjFDMTQuNiAyNS4yIDE0LjcgMjUuMSAxNS43IDIzLjZDMTYuNCAyMi43IDE4LjUgMjAuNiAxOS40IDE5LjlDMjAuOCAxOC44IDIxLjQgMTguNCAyMy4yIDE3LjZDMjMuOCAxNy40IDI1LjYgMTYuOCAyNS45IDE2LjhDMjUuOSAxNi44IDI2LjMgMTYuOCAyNi42IDE2LjdDMjYuOCAxNi43IDI4LjIgMTYuNyAyOC40IDE2LjdaTTMwLjQgMjAuMkMzMC41IDIwLjMgMzAuNiAyMC42IDMwLjYgMjAuN0MzMS43IDIzLjEgMzMuNCAyNC42IDM1LjYgMjUuM0MzNi4xIDI1LjUgMzYuNyAyNS43IDM3LjIgMjUuOEMzNy43IDI1LjggMzcuOCAyNS45IDM3LjggMjYuMUMzNy43IDI2LjIgMzcuNyAyNi4zIDM3LjcgMjYuNUMzNy43IDI2LjYgMzcuNyAyNi44IDM3LjYgMjdDMzcuNCAyOC41IDM2LjggMjkuOSAzNi4xIDMxQzM2LjEgMzEuMiAzNS45IDMxLjQgMzUuOSAzMS42QzM1LjcgMzEuOSAzNS4yIDMyLjYgMzQuNyAzMy4zQzMyLjYgMzUuNiAyOS43IDM3LjMgMjYuNiAzNy44QzI2LjUgMzcuOCAyNi4zIDM3LjkgMjYuMiAzNy45QzI1LjggMzcuOSAyMy43IDM3LjkgMjMuMyAzNy45QzIzLjIgMzcuOSAyMyAzNy44IDIyLjkgMzcuOEMyMS4xIDM3LjYgMTkuMyAzNi44IDE4IDM1LjdDMTcuNyAzNS40IDE3IDM0LjcgMTYuOCAzNC41QzE2LjMgMzMuOCAxNi4xIDMzIDE2LjMgMzIuNUMxNi41IDMxLjggMTYuOCAzMS42IDE3LjkgMzEuMUMxOS4xIDMwLjUgMTkuNCAzMC40IDIwLjIgMzBDMjEuNCAyOS40IDIzLjIgMjguNCAyMy45IDI3LjlDMjMuOSAyNy44IDI0LjIgMjcuNyAyNC41IDI3LjZDMjYuMyAyNi4zIDI4IDI0LjYgMjguOSAyMi45QzI5LjUgMjIuMiAyOS43IDIxLjYgMjkuOSAyMC43QzMwLjEgMjAgMzAuMiAxOS45IDMwLjQgMjAuMloiLz48L3N2Zz4K",
+  "openai": "data:image/svg+xml;base64,PHN2ZyBmaWxsPSJjdXJyZW50Q29sb3IiIGZpbGwtcnVsZT0iZXZlbm9kZCIgaGVpZ2h0PSIxZW0iIHN0eWxlPSJmbGV4Om5vbmU7bGluZS1oZWlnaHQ6MSIgdmlld0JveD0iMCAwIDI0IDI0IiB3aWR0aD0iMWVtIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjx0aXRsZT5PcGVuQUk8L3RpdGxlPjxwYXRoIGQ9Ik05LjIwNSA4LjY1OHYtMi4yNmMwLS4xOS4wNzItLjMzMy4yMzgtLjQyOGw0LjU0My0yLjYxNmMuNjE5LS4zNTcgMS4zNTYtLjUyMyAyLjExNy0uNTIzIDIuODU0IDAgNC42NjIgMi4yMTIgNC42NjIgNC41NjYgMCAuMTY3IDAgLjM1Ny0uMDI0LjU0N2wtNC43MS0yLjc1OWEuNzk3Ljc5NyAwIDAwLS44NTYgMGwtNS45NyAzLjQ3M3ptMTAuNjA5IDguOFYxMi4wNmMwLS4zMzMtLjE0My0uNTctLjQyOS0uNzM3bC01Ljk3LTMuNDczIDEuOTUtMS4xMThhLjQzMy40MzMgMCAwMS40NzYgMGw0LjU0MyAyLjYxN2MxLjMwOS43NiAyLjE4OSAyLjM3OCAyLjE4OSAzLjk0OCAwIDEuODA4LTEuMDcgMy40NzMtMi43NiA0LjE2M3pNNy44MDIgMTIuNzAzbC0xLjk1LTEuMTQyYy0uMTY3LS4wOTUtLjIzOS0uMjM4LS4yMzktLjQyOFY1Ljg5OWMwLTIuNTQ1IDEuOTUtNC40NzIgNC41OTEtNC40NzIgMSAwIDEuOTI3LjMzMyAyLjcxMi45MjhMOC4yMyA1LjA2N2MtLjI4NS4xNjYtLjQyOC40MDQtLjQyOC43Mzd2Ni44OTh6TTEyIDE1LjEyOGwtMi43OTUtMS41N3YtMy4zM0wxMiA4LjY1OGwyLjc5NSAxLjU3djMuMzNMMTIgMTUuMTI4em0xLjc5NiA3LjIzYy0xIDAtMS45MjctLjMzMi0yLjcxMi0uOTI3bDQuNjg2LTIuNzEyYy4yODUtLjE2Ni40MjgtLjQwNC40MjgtLjczN3YtNi44OThsMS45NzQgMS4xNDJjLjE2Ny4wOTUuMjM4LjIzOC4yMzguNDI4djUuMjMzYzAgMi41NDUtMS45NzQgNC40NzItNC42MTQgNC40NzJ6bS01LjYzNy01LjMwM2wtNC41NDQtMi42MTdjLTEuMzA4LS43NjEtMi4xODgtMi4zNzgtMi4xODgtMy45NDhBNC40ODIgNC40ODIgMCAwMTQuMjEgNi4zMjd2NS40MjNjMCAuMzMzLjE0My41NzEuNDI4LjczOGw1Ljk0NyAzLjQ0OS0xLjk1IDEuMTE4YS40MzIuNDMyIDAgMDEtLjQ3NiAwem0tLjI2MiAzLjljLTIuNjg4IDAtNC42NjItMi4wMjEtNC42NjItNC41MTkgMC0uMTkuMDI0LS4zOC4wNDctLjU3bDQuNjg2IDIuNzFjLjI4Ni4xNjcuNTcxLjE2Ny44NTYgMGw1Ljk3LTMuNDQ4djIuMjZjMCAuMTktLjA3LjMzMy0uMjM3LjQyOGwtNC41NDMgMi42MTZjLS42MTkuMzU3LTEuMzU2LjUyMy0yLjExNy41MjN6bTUuODk5IDIuODNhNS45NDcgNS45NDcgMCAwMDUuODI3LTQuNzU2QzIyLjI4NyAxOC4zMzkgMjQgMTUuODQgMjQgMTMuMjk2YzAtMS42NjUtLjcxMy0zLjI4Mi0xLjk5OC00LjQ0OC4xMTktLjUuMTktLjk5OS4xOS0xLjQ5OCAwLTMuNDAxLTIuNzU5LTUuOTQ3LTUuOTQ2LTUuOTQ3LS42NDIgMC0xLjI2LjA5NS0xLjg4LjMxQTUuOTYyIDUuOTYyIDAgMDAxMC4yMDUgMGE1Ljk0NyA1Ljk0NyAwIDAwLTUuODI3IDQuNzU3QzEuNzEzIDUuNDQ3IDAgNy45NDUgMCAxMC40OWMwIDEuNjY2LjcxMyAzLjI4MyAxLjk5OCA0LjQ0OC0uMTE5LjUtLjE5IDEtLjE5IDEuNDk5IDAgMy40MDEgMi43NTkgNS45NDYgNS45NDYgNS45NDYuNjQyIDAgMS4yNi0uMDk1IDEuODgtLjMwOWE1Ljk2IDUuOTYgMCAwMDQuMTYyIDEuNzEzeiI+PC9wYXRoPjwvc3ZnPg==",
+  "claude": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkNsYXVkZTwvdGl0bGU+PHBhdGggZD0iTTQuNzA5IDE1Ljk1NWw0LjcyLTIuNjQ3LjA4LS4yMy0uMDgtLjEyOEg5LjJsLS43OS0uMDQ4LTIuNjk4LS4wNzMtMi4zMzktLjA5Ny0yLjI2Ni0uMTIyLS41NzEtLjEyMUwwIDExLjc4NGwuMDU1LS4zNTIuNDgtLjMyMS42ODYuMDYgMS41Mi4xMDMgMi4yNzguMTU4IDEuNjUyLjA5NyAyLjQ0OS4yNTVoLjM4OWwuMDU1LS4xNTctLjEzNC0uMDk4LS4xMDMtLjA5Ny0yLjM1OC0xLjU5Ni0yLjU1Mi0xLjY4OC0xLjMzNi0uOTcyLS43MjQtLjQ5MS0uMzY0LS40NjItLjE1OC0xLjAwOC42NTYtLjcyMi44ODEuMDYuMjI1LjA2MS44OTMuNjg2IDEuOTA4IDEuNDc2IDIuNDkxIDEuODMzLjM2NS4zMDQuMTQ1LS4xMDMuMDE5LS4wNzMtLjE2NC0uMjc0LTEuMzU1LTIuNDQ2LTEuNDQ2LTIuNDktLjY0NC0xLjAzMi0uMTctLjYxOWEyLjk3IDIuOTcgMCAwMS0uMTA0LS43MjlMNi4yODMuMTM0IDYuNjk2IDBsLjk5Ni4xMzQuNDIuMzY0LjYyIDEuNDE0IDEuMDAyIDIuMjI5IDEuNTU1IDMuMDMuNDU2Ljg5OC4yNDMuODMyLjA5MS4yNTVoLjE1OFY5LjAxbC4xMjgtMS43MDYuMjM3LTIuMDk1LjIzLTIuNjk1LjA4LS43Ni4zNzYtLjkxLjc0Ny0uNDkyLjU4NC4yOC40OC42ODUtLjA2Ny40NDQtLjI4NiAxLjg1MS0uNTU5IDIuOTAzLS4zNjQgMS45NDJoLjIxMmwuMjQzLS4yNDIuOTg1LTEuMzA2IDEuNjUyLTIuMDY0LjczLS44Mi44NS0uOTA0LjU0Ny0uNDMxaDEuMDMzbC43NiAxLjEyOS0uMzQgMS4xNjYtMS4wNjQgMS4zNDctLjg4MSAxLjE0Mi0xLjI2NCAxLjctLjc5IDEuMzYuMDczLjExLjE4OC0uMDIgMi44NTYtLjYwNiAxLjU0My0uMjggMS44NDEtLjMxNS44MzMuMzg4LjA5MS4zOTUtLjMyOC44MDctMS45NjkuNDg2LTIuMzA5LjQ2Mi0zLjQzOS44MTMtLjA0Mi4wMy4wNDkuMDYxIDEuNTQ5LjE0Ni42NjIuMDM2aDEuNjIybDMuMDIuMjI1Ljc5LjUyMi40NzQuNjM4LS4wNzkuNDg1LTEuMjE1LjYyLTEuNjQtLjM4OS0zLjgyOS0uOTEtMS4zMTItLjMyOWgtLjE4MnYuMTFsMS4wOTMgMS4wNjggMi4wMDYgMS44MSAyLjUwOSAyLjMzLjEyNy41NzgtLjMyMi40NTUtLjM0LS4wNDktMi4yMDUtMS42NTctLjg1MS0uNzQ3LTEuOTI2LTEuNjJoLS4xMjh2LjE3bC40NDQuNjQ5IDIuMzQ1IDMuNTIxLjEyMiAxLjA4LS4xNy4zNTMtLjYwOC4yMTMtLjY2OC0uMTIyLTEuMzc0LTEuOTI1LTEuNDE1LTIuMTY3LTEuMTQzLTEuOTQzLS4xNC4wOC0uNjc0IDcuMjU0LS4zMTYuMzctLjcyOS4yOC0uNjA3LS40NjEtLjMyMi0uNzQ3LjMyMi0xLjQ3Ni4zODktMS45MjQuMzE1LTEuNTMuMjg2LTEuOS4xNy0uNjMyLS4wMTItLjA0Mi0uMTQuMDE4LTEuNDM0IDEuOTY3LTIuMTggMi45NDUtMS43MjYgMS44NDUtLjQxNC4xNjQtLjcxNy0uMzcuMDY3LS42NjIuNDAxLS41ODkgMi4zODgtMy4wMzYgMS40NC0xLjg4Mi45My0xLjA4Ni0uMDA2LS4xNThoLS4wNTVMNC4xMzIgMTguNTZsLTEuMTMuMTQ2LS40ODctLjQ1Ni4wNjEtLjc0Ni4yMzEtLjI0MyAxLjkwOC0xLjMxMi0uMDA2LjAwNnoiIGZpbGw9IiNEOTc3NTciIGZpbGwtcnVsZT0ibm9uemVybyI+PC9wYXRoPjwvc3ZnPg==",
+  "gemini": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkdlbWluaTwvdGl0bGU+PHBhdGggZD0iTTIwLjYxNiAxMC44MzVhMTQuMTQ3IDE0LjE0NyAwIDAxLTQuNDUtMy4wMDEgMTQuMTExIDE0LjExMSAwIDAxLTMuNjc4LTYuNDUyLjUwMy41MDMgMCAwMC0uOTc1IDAgMTQuMTM0IDE0LjEzNCAwIDAxLTMuNjc5IDYuNDUyIDE0LjE1NSAxNC4xNTUgMCAwMS00LjQ1IDMuMDAxYy0uNjUuMjgtMS4zMTguNTA1LTIuMDAyLjY3OGEuNTAyLjUwMiAwIDAwMCAuOTc1Yy42ODQuMTcyIDEuMzUuMzk3IDIuMDAyLjY3N2ExNC4xNDcgMTQuMTQ3IDAgMDE0LjQ1IDMuMDAxIDE0LjExMiAxNC4xMTIgMCAwMTMuNjc5IDYuNDUzLjUwMi41MDIgMCAwMC45NzUgMGMuMTcyLS42ODUuMzk3LTEuMzUxLjY3Ny0yLjAwM2ExNC4xNDUgMTQuMTQ1IDAgMDEzLjAwMS00LjQ1IDE0LjExMyAxNC4xMTMgMCAwMTYuNDUzLTMuNjc4LjUwMy41MDMgMCAwMDAtLjk3NSAxMy4yNDUgMTMuMjQ1IDAgMDEtMi4wMDMtLjY3OHoiIGZpbGw9IiMzMTg2RkYiPjwvcGF0aD48cGF0aCBkPSJNMjAuNjE2IDEwLjgzNWExNC4xNDcgMTQuMTQ3IDAgMDEtNC40NS0zLjAwMSAxNC4xMTEgMTQuMTExIDAgMDEtMy42NzgtNi40NTIuNTAzLjUwMyAwIDAwLS45NzUgMCAxNC4xMzQgMTQuMTM0IDAgMDEtMy42NzkgNi40NTIgMTQuMTU1IDE0LjE1NSAwIDAxLTQuNDUgMy4wMDFjLS42NS4yOC0xLjMxOC41MDUtMi4wMDIuNjc4YS41MDIuNTAyIDAgMDAwIC45NzVjLjY4NC4xNzIgMS4zNS4zOTcgMi4wMDIuNjc3YTE0LjE0NyAxNC4xNDcgMCAwMTQuNDUgMy4wMDEgMTQuMTEyIDE0LjExMiAwIDAxMy42NzkgNi40NTMuNTAyLjUwMiAwIDAwLjk3NSAwYy4xNzItLjY4NS4zOTctMS4zNTEuNjc3LTIuMDAzYTE0LjE0NSAxNC4xNDUgMCAwMTMuMDAxLTQuNDUgMTQuMTEzIDE0LjExMyAwIDAxNi40NTMtMy42NzguNTAzLjUwMyAwIDAwMC0uOTc1IDEzLjI0NSAxMy4yNDUgMCAwMS0yLjAwMy0uNjc4eiIgZmlsbD0idXJsKCNsb2JlLWljb25zLWdlbWluaS0wLV9SXzBfKSI+PC9wYXRoPjxwYXRoIGQ9Ik0yMC42MTYgMTAuODM1YTE0LjE0NyAxNC4xNDcgMCAwMS00LjQ1LTMuMDAxIDE0LjExMSAxNC4xMTEgMCAwMS0zLjY3OC02LjQ1Mi41MDMuNTAzIDAgMDAtLjk3NSAwIDE0LjEzNCAxNC4xMzQgMCAwMS0zLjY3OSA2LjQ1MiAxNC4xNTUgMTQuMTU1IDAgMDEtNC40NSAzLjAwMWMtLjY1LjI4LTEuMzE4LjUwNS0yLjAwMi42NzhhLjUwMi41MDIgMCAwMDAgLjk3NWMuNjg0LjE3MiAxLjM1LjM5NyAyLjAwMi42NzdhMTQuMTQ3IDE0LjE0NyAwIDAxNC40NSAzLjAwMSAxNC4xMTIgMTQuMTEyIDAgMDEzLjY3OSA2LjQ1My41MDIuNTAyIDAgMDAuOTc1IDBjLjE3Mi0uNjg1LjM5Ny0xLjM1MS42NzctMi4wMDNhMTQuMTQ1IDE0LjE0NSAwIDAxMy4wMDEtNC40NSAxNC4xMTMgMTQuMTEzIDAgMDE2LjQ1My0zLjY3OC41MDMuNTAzIDAgMDAwLS45NzUgMTMuMjQ1IDEzLjI0NSAwIDAxLTIuMDAzLS42Nzh6IiBmaWxsPSJ1cmwoI2xvYmUtaWNvbnMtZ2VtaW5pLTEtX1JfMF8pIj48L3BhdGg+PHBhdGggZD0iTTIwLjYxNiAxMC44MzVhMTQuMTQ3IDE0LjE0NyAwIDAxLTQuNDUtMy4wMDEgMTQuMTExIDE0LjExMSAwIDAxLTMuNjc4LTYuNDUyLjUwMy41MDMgMCAwMC0uOTc1IDAgMTQuMTM0IDE0LjEzNCAwIDAxLTMuNjc5IDYuNDUyIDE0LjE1NSAxNC4xNTUgMCAwMS00LjQ1IDMuMDAxYy0uNjUuMjgtMS4zMTguNTA1LTIuMDAyLjY3OGEuNTAyLjUwMiAwIDAwMCAuOTc1Yy42ODQuMTcyIDEuMzUuMzk3IDIuMDAyLjY3N2ExNC4xNDcgMTQuMTQ3IDAgMDE0LjQ1IDMuMDAxIDE0LjExMiAxNC4xMTIgMCAwMTMuNjc5IDYuNDUzLjUwMi41MDIgMCAwMC45NzUgMGMuMTcyLS42ODUuMzk3LTEuMzUxLjY3Ny0yLjAwM2ExNC4xNDUgMTQuMTQ1IDAgMDEzLjAwMS00LjQ1IDE0LjExMyAxNC4xMTMgMCAwMTYuNDUzLTMuNjc4LjUwMy41MDMgMCAwMDAtLjk3NSAxMy4yNDUgMTMuMjQ1IDAgMDEtMi4wMDMtLjY3OHoiIGZpbGw9InVybCgjbG9iZS1pY29ucy1nZW1pbmktMi1fUl8wXykiPjwvcGF0aD48ZGVmcz48bGluZWFyR3JhZGllbnQgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIGlkPSJsb2JlLWljb25zLWdlbWluaS0wLV9SXzBfIiB4MT0iNyIgeDI9IjExIiB5MT0iMTUuNSIgeTI9IjEyIj48c3RvcCBzdG9wLWNvbG9yPSIjMDhCOTYyIj48L3N0b3A+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDhCOTYyIiBzdG9wLW9wYWNpdHk9IjAiPjwvc3RvcD48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgaWQ9ImxvYmUtaWNvbnMtZ2VtaW5pLTEtX1JfMF8iIHgxPSI4IiB4Mj0iMTEuNSIgeTE9IjUuNSIgeTI9IjExIj48c3RvcCBzdG9wLWNvbG9yPSIjRjk0NTQzIj48L3N0b3A+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRjk0NTQzIiBzdG9wLW9wYWNpdHk9IjAiPjwvc3RvcD48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgaWQ9ImxvYmUtaWNvbnMtZ2VtaW5pLTItX1JfMF8iIHgxPSIzLjUiIHgyPSIxNy41IiB5MT0iMTMuNSIgeTI9IjEyIj48c3RvcCBzdG9wLWNvbG9yPSIjRkFCQzEyIj48L3N0b3A+PHN0b3Agb2Zmc2V0PSIuNDYiIHN0b3AtY29sb3I9IiNGQUJDMTIiIHN0b3Atb3BhY2l0eT0iMCI+PC9zdG9wPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjwvc3ZnPg==",
+  "deepseek": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkRlZXBTZWVrPC90aXRsZT48cGF0aCBkPSJNMjMuNzQ4IDQuNDgyYy0uMjU0LS4xMjQtLjM2NC4xMTMtLjUxMi4yMzQtLjA1MS4wMzktLjA5NC4wOS0uMTM3LjEzNi0uMzcyLjM5Ny0uODA2LjY1Ny0xLjM3My42MjYtLjgyOS0uMDQ2LTEuNTM3LjIxNC0yLjE2My44NDgtLjEzMy0uNzgyLS41NzUtMS4yNDgtMS4yNDctMS41NDgtLjM1Mi0uMTU2LS43MDgtLjMxMS0uOTU1LS42NS0uMTcyLS4yNDEtLjIxOS0uNTEtLjMwNS0uNzc0LS4wNTUtLjE2LS4xMS0uMzIzLS4yOTMtLjM1LS4yLS4wMzEtLjI3OC4xMzYtLjM1Ni4yNzYtLjMxMy41NzItLjQzNCAxLjIwMi0uNDIyIDEuODQuMDI3IDEuNDM2LjYzMyAyLjU4IDEuODM4IDMuMzkzLjEzNy4wOTMuMTcyLjE4Ny4xMjkuMzIzLS4wODIuMjgtLjE4LjU1Mi0uMjY2LjgzMy0uMDU1LjE3OS0uMTM3LjIxNy0uMzI5LjE0YTUuNTI2IDUuNTI2IDAgMDEtMS43MzYtMS4xOGMtLjg1Ny0uODI4LTEuNjMxLTEuNzQyLTIuNTk3LTIuNDU4YTExLjM2NSAxMS4zNjUgMCAwMC0uNjg5LS40NzFjLS45ODUtLjk1Ny4xMy0xLjc0My4zODgtMS44MzYuMjctLjA5OC4wOTMtLjQzMi0uNzc5LS40MjgtLjg3Mi4wMDQtMS42Ny4yOTUtMi42ODcuNjg0YTMuMDU1IDMuMDU1IDAgMDEtLjQ2NS4xMzcgOS41OTcgOS41OTcgMCAwMC0yLjg4My0uMTAyYy0xLjg4NS4yMS0zLjM5IDEuMTAyLTQuNDk3IDIuNjIzQy4wODIgOC42MDYtLjIzMSAxMC42ODQuMTUyIDEyLjg1Yy40MDMgMi4yODQgMS41NjkgNC4xNzUgMy4zNiA1LjY1MyAxLjg1OCAxLjUzMyAzLjk5NyAyLjI4NCA2LjQzOCAyLjE0IDEuNDgyLS4wODUgMy4xMzMtLjI4NCA0Ljk5NC0xLjg2LjQ3LjIzNC45NjIuMzI3IDEuNzguMzk3LjYzLjA1OSAxLjIzNi0uMDMgMS43MDUtLjEyOC43MzUtLjE1Ni42ODQtLjgzNy40MTktLjk2MS0yLjE1NS0xLjAwNC0xLjY4Mi0uNTk1LTIuMTEzLS45MjYgMS4wOTYtMS4yOTYgMi43NDYtMi42NDIgMy4zOTItNy4wMDMuMDUtLjM0Ny4wMDctLjU2NSAwLS44NDUtLjAwNC0uMTcuMDM1LS4yMzcuMjMtLjI1NmE0LjE3MyA0LjE3MyAwIDAwMS41NDUtLjQ3NWMxLjM5Ni0uNzYzIDEuOTYtMi4wMTUgMi4wOTMtMy41MTcuMDItLjIzLS4wMDQtLjQ2Ny0uMjQ3LS41ODh6TTExLjU4MSAxOGMtMi4wODktMS42NDItMy4xMDItMi4xODMtMy41Mi0yLjE2LS4zOTIuMDI0LS4zMjEuNDcxLS4yMzUuNzYzLjA5LjI4OC4yMDcuNDg2LjM3MS43MzkuMTE0LjE2Ny4xOTIuNDE2LS4xMTMuNjAzLS42NzMuNDE2LTEuODQyLS4xNC0xLjg5Ny0uMTY3LTEuMzYxLS44MDItMi41LTEuODYtMy4zMDEtMy4zMDctLjc3NC0xLjM5My0xLjIyNC0yLjg4Ny0xLjI5OC00LjQ4Mi0uMDItLjM4Ni4wOTMtLjUyMi40NzctLjU5MmE0LjY5NiA0LjY5NiAwIDAxMS41MjktLjAzOWMyLjEzMi4zMTIgMy45NDYgMS4yNjUgNS40NjggMi43NzQuODY4Ljg2IDEuNTI1IDEuODg3IDIuMjAyIDIuODkxLjcyIDEuMDY2IDEuNDk0IDIuMDgyIDIuNDggMi45MTQuMzQ4LjI5Mi42MjUuNTE0Ljg5MS42NzctLjgwMi4wOS0yLjE0LjExLTMuMDU0LS42MTR6bTEtNi40NGEuMzA2LjMwNiAwIDAxLjQxNS0uMjg3LjMwMi4zMDIgMCAwMS4yLjI4OC4zMDYuMzA2IDAgMDEtLjMxLjMwNy4zMDMuMzAzIDAgMDEtLjMwNC0uMzA4em0zLjExIDEuNTk2Yy0uMi4wODEtLjM5OS4xNTEtLjU5LjE2YTEuMjQ1IDEuMjQ1IDAgMDEtLjc5OC0uMjU0Yy0uMjc0LS4yMy0uNDctLjM1OC0uNTUyLS43NThhMS43MyAxLjczIDAgMDEuMDE2LS41ODhjLjA3LS4zMjctLjAwOC0uNTM3LS4yMzktLjcyNy0uMTg3LS4xNTYtLjQyNi0uMTk5LS42ODgtLjE5OWEuNTU5LjU1OSAwIDAxLS4yNTQtLjA3OGMtLjExLS4wNTQtLjItLjE5LS4xMTQtLjM1OC4wMjgtLjA1NC4xNi0uMTg2LjE5Mi0uMjEuMzU2LS4yMDIuNzY3LS4xMzYgMS4xNDYuMDE2LjM1Mi4xNDQuNjE4LjQwOCAxLjAwMS43ODIuMzkxLjQ1MS40NjIuNTc2LjY4NS45MTQuMTc2LjI2NS4zMzYuNTM3LjQ0NS44NDguMDY3LjE5NS0uMDE5LjM1NC0uMjUuNDUyeiIgZmlsbD0iIzRENkJGRSI+PC9wYXRoPjwvc3ZnPg==",
+  "grok": "data:image/svg+xml;base64,PHN2ZyBmaWxsPSJjdXJyZW50Q29sb3IiIGZpbGwtcnVsZT0iZXZlbm9kZCIgaGVpZ2h0PSIxZW0iIHN0eWxlPSJmbGV4Om5vbmU7bGluZS1oZWlnaHQ6MSIgdmlld0JveD0iMCAwIDI0IDI0IiB3aWR0aD0iMWVtIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjx0aXRsZT5Hcm9rPC90aXRsZT48cGF0aCBkPSJNOS4yNyAxNS4yOWw3Ljk3OC01Ljg5N2MuMzkxLS4yOS45NS0uMTc3IDEuMTM3LjI3Mi45OCAyLjM2OS41NDIgNS4yMTUtMS40MSA3LjE2OS0xLjk1MSAxLjk1NC00LjY2NyAyLjM4Mi03LjE0OSAxLjQwNmwtMi43MTEgMS4yNTdjMy44ODkgMi42NjEgOC42MTEgMi4wMDMgMTEuNTYyLS45NTMgMi4zNDEtMi4zNDQgMy4wNjYtNS41MzkgMi4zODgtOC40MmwuMDA2LjAwN2MtLjk4My00LjIzMi4yNDItNS45MjQgMi43NS05LjM4My4wNi0uMDgyLjEyLS4xNjQuMTc5LS4yNDhsLTMuMzAxIDMuMzA1di0uMDFMOS4yNjcgMTUuMjkyTTcuNjIzIDE2LjcyM2MtMi43OTItMi42Ny0yLjMxLTYuODAxLjA3MS05LjE4NCAxLjc2MS0xLjc2MyA0LjY0Ny0yLjQ4MyA3LjE2Ni0xLjQyNWwyLjcwNS0xLjI1YTcuODA4IDcuODA4IDAgMDAtMS44MjktMUE4Ljk3NSA4Ljk3NSAwIDAwNS45ODQgNS44M2MtMi41MzMgMi41MzYtMy4zMyA2LjQzNi0xLjk2MiA5Ljc2NCAxLjAyMiAyLjQ4Ny0uNjUzIDQuMjQ2LTIuMzQgNi4wMjItLjU5OS42My0xLjE5OSAxLjI1OS0xLjY4MiAxLjkyNWw3LjYyLTYuODE1Ij48L3BhdGg+PC9zdmc+",
+  "kimi": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPktpbWk8L3RpdGxlPjxwYXRoIGQ9Ik0yMS44NDYgMGExLjkyMyAxLjkyMyAwIDExMCAzLjg0NkgyMC4xNWEuMjI2LjIyNiAwIDAxLS4yMjctLjIyNlYxLjkyM0MxOS45MjMuODYxIDIwLjc4NCAwIDIxLjg0NiAweiIgZmlsbD0iIzE3ODNGRiI+PC9wYXRoPjxwYXRoIGQ9Ik0xMS4wNjUgMTEuMTk5bDcuMjU3LTcuMmMuMTM3LS4xMzYuMDYtLjQxLS4xMTYtLjQxSDE0LjNhLjE2NC4xNjQgMCAwMC0uMTE3LjA1MWwtNy44MiA3Ljc1NmMtLjEyMi4xMi0uMzAyLjAxMy0uMzAyLS4xNzlWMy44MmMwLS4xMjctLjA4My0uMjMtLjE4NS0uMjNIMy4xODZjLS4xMDMgMC0uMTg2LjEwMy0uMTg2LjIzVjE5Ljc3YzAgLjEyOC4wODMuMjMuMTg2LjIzaDIuNjljLjEwMyAwIC4xODYtLjEwMi4xODYtLjIzdi0zLjI1YzAtLjA2OS4wMjUtLjEzNS4wNjktLjE3OGwyLjQyNC0yLjQwNmEuMTU4LjE1OCAwIDAxLjIwNS0uMDIzbDYuNDg0IDQuNzcyYTcuNjc3IDcuNjc3IDAgMDAzLjQ1MyAxLjI4M2MuMTA4LjAxMi4yLS4wOTUuMi0uMjN2LTMuMDZjMC0uMTE3LS4wNy0uMjEyLS4xNjQtLjIyN2E1LjAyOCA1LjAyOCAwIDAxLTIuMDI3LS44MDdsLTUuNjEzLTQuMDY0Yy0uMTE3LS4wNzgtLjEzMi0uMjc5LS4wMjgtLjM4MXoiIGZpbGw9ImN1cnJlbnRDb2xvciI+PC9wYXRoPjwvc3ZnPg==",
+  "zhipu": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPlpoaXB1PC90aXRsZT48cGF0aCBkPSJNMTEuOTkxIDIzLjUwM2EuMjQuMjQgMCAwMC0uMjQ0LjI0OC4yNC4yNCAwIDAwLjI0NC4yNDkuMjQuMjQgMCAwMC4yNDUtLjI0OS4yNC4yNCAwIDAwLS4yMi0uMjQ3bC0uMDI1LS4wMDF6TTkuNjcxIDUuMzY1YTEuNjk3IDEuNjk3IDAgMDExLjA5OSAyLjEzMmwtLjA3MS4xNzItLjAxNi4wNC0uMDE4LjA1NGMtLjA3LjE2LS4xMDQuMzItLjEwNC40OTgtLjAzNS43MS40NyAxLjI3OSAxLjE4NiAxLjMxNGguMzY2YzEuMzA5LjA1MyAyLjMzOCAxLjE3MyAyLjI4NiAyLjUyMy0uMDUyIDEuMzMyLTEuMTUyIDIuMzgtMi40NzggMi4zMjdoLS4xNzRjLS43MTUuMDE4LTEuMjc0LjY0LTEuMjM5IDEuMzY4IDAgLjEyNC4wMTguMjMuMDUzLjMzNy4yMDkuMzczLjU0LjY1OC45Ni44Ljc1LjIzIDEuNTE3LS4xMjUgMS45LS43ODJsLjAxOC0uMDM1Yy40MDItLjY0IDEuMTctLjk2IDEuOTItLjcxMS44NTQuMjg0IDEuMzc4IDEuMjI2IDEuMDk5IDIuMTY3YTEuNjYxIDEuNjYxIDAgMDEtMi4wNzcgMS4xMDIgMS43MTEgMS43MTEgMCAwMS0uOTA3LS43MTFsLS4wMTctLjAzNWMtLjItLjMyMy0uNDYzLS41OC0uODUxLS43MTFsLS4wNTYtLjAxOGExLjY0NiAxLjY0NiAwIDAwLTEuOTU0Ljc0NiAxLjY2IDEuNjYgMCAwMS0xLjA2NS43NjQgMS42NzcgMS42NzcgMCAwMS0xLjk4OS0xLjI3OWMtLjIwOS0uOTA2LjMzMi0xLjgzIDEuMjU3LTIuMDQzYTEuNTEgMS41MSAwIDAxLjI5Ni0uMDM1aC4wMThjLjY4LS4wNzEgMS4xNTEtLjYyMiAxLjExNi0xLjMzM2ExLjMwNyAxLjMwNyAwIDAwLS4yMjctLjY5MyAyLjUxNSAyLjUxNSAwIDAxLS4zNjYtMS40MDMgMi4zOSAyLjM5IDAgMDEuMzY2LTEuMjA4Yy4xNC0uMTk1LjIxLS40NDQuMjI3LS42OTMuMDE4LS43MS0uNTA2LTEuMjYxLTEuMTg2LTEuMzMybC0uMDctLjAxOGExLjQzIDEuNDMgMCAwMS0uMjk5LS4wN2wtLjA1LS4wMTlhMS43IDEuNyAwIDAxLTEuMDQ3LTIuMTE0IDEuNjggMS42OCAwIDAxMi4wOTQtMS4xMDF6bS01LjU3NSAxMC4xMWMuMjYtLjI2NC42MzktLjM2Ny45OTQtLjI3LjM1NS4wOTYuNjMzLjM3OS43MjguNzQuMDk1LjM2Mi0uMDA3Ljc0OC0uMjY3IDEuMDEzLS40MDIuNDEtMS4wNTMuNDEtMS40NTUgMGExLjA2MiAxLjA2MiAwIDAxMC0xLjQ4MnptMTQuODQ1LS4yOTRjLjM1OS0uMDkuNzM4LjAyNC45OTIuMjk3LjI1NC4yNzQuMzQ0LjY2NS4yMzcgMS4wMjUtLjEwNy4zNi0uMzk2LjYzNC0uNzU2LjcxOC0uNTUxLjEyOC0xLjEtLjIyLTEuMjMtLjc4MWExLjA1IDEuMDUgMCAwMS43NTctMS4yNnptLS4wNjQtNC4zOWMuMzE0LjMyLjQ5Ljc1My40OSAxLjIwNiAwIC40NTItLjE3Ni44ODYtLjQ5IDEuMjA2LS4zMTUuMzItLjc0LjUtMS4xODUuNS0uNDQ0IDAtLjg3LS4xOC0xLjE4NC0uNWExLjcyNyAxLjcyNyAwIDAxMC0yLjQxMiAxLjY1NCAxLjY1NCAwIDAxMi4zNjkgMHptLTExLjI0My4xNjNjLjM2NC40ODQuNDQ3IDEuMTI4LjIxOCAxLjY5MWExLjY2NSAxLjY2NSAwIDAxLTIuMTg4LjkyM2MtLjg1NS0uMzYtMS4yNi0xLjM1OC0uOTA3LTIuMjI4YTEuNjggMS42OCAwIDAxMS4zMy0xLjAzOGMuNTkzLS4wOCAxLjE4My4xNjkgMS41NDcuNjUyem0xMS41NDUtNC4yMjFjLjM2OCAwIC43MDguMi44OTIuNTI0LjE4NC4zMjQuMTg0LjcyNCAwIDEuMDQ4YTEuMDI2IDEuMDI2IDAgMDEtLjg5Mi41MjRjLS41NjggMC0xLjAzLS40Ny0xLjAzLTEuMDQ4IDAtLjU3OS40NjItMS4wNDggMS4wMy0xLjA0OHptLTE0LjM1OCAwYy4zNjggMCAuNzA3LjIuODkxLjUyNC4xODQuMzI0LjE4NC43MjQgMCAxLjA0OGExLjAyNiAxLjAyNiAwIDAxLS44OTEuNTI0Yy0uNTY5IDAtMS4wMy0uNDctMS4wMy0xLjA0OCAwLS41NzkuNDYxLTEuMDQ4IDEuMDMtMS4wNDh6bTEwLjAzMS0xLjQ3NWMuOTI1IDAgMS42NzUuNzY0IDEuNjc1IDEuNzA2cy0uNzUgMS43MDUtMS42NzUgMS43MDUtMS42NzQtLjc2My0xLjY3NC0xLjcwNWMwLS45NDIuNzUtMS43MDYgMS42NzQtMS43MDZ6bS0yLjYyNi0uNjg0Yy4zNjItLjA4Mi42NTMtLjM1Ni43NjEtLjcxOGExLjA2MiAxLjA2MiAwIDAwLS4yMzgtMS4wMjggMS4wMTcgMS4wMTcgMCAwMC0uOTk2LS4yOTRjLS41NDcuMTQtLjg4MS43LS43NTIgMS4yNTcuMTMuNTU4LjY3NS45MDcgMS4yMjUuNzgzem0wIDE2Ljg3NmMuMzU5LS4wODcuNjQ0LS4zNi43NS0uNzJhMS4wNjIgMS4wNjIgMCAwMC0uMjM3LTEuMDE5IDEuMDE4IDEuMDE4IDAgMDAtLjk4NS0uMzAxIDEuMDM3IDEuMDM3IDAgMDAtLjc2Mi43MTdjLS4xMDguMzYxLS4wMTcuNzU0LjIzOSAxLjAyOC4yNDUuMjYzLjYwNi4zNzcuOTUzLjMwNWwuMDQzLS4wMXpNMTcuMTkgMy41YS42MzEuNjMxIDAgMDAuNjI4LS42NGMwLS4zNTUtLjI3OS0uNjQtLjYyOC0uNjRhLjYzMS42MzEgMCAwMC0uNjI4LjY0YzAgLjM1NS4yOC42NC42MjguNjR6bS0xMC4zOCAwYS42MzEuNjMxIDAgMDAuNjI4LS42NGMwLS4zNTUtLjI4LS42NC0uNjI4LS42NGEuNjMxLjYzMSAwIDAwLS42MjguNjRjMCAuMzU1LjI3OS42NC42MjguNjR6bS01LjE4MiA3Ljg1MmEuNjMxLjYzMSAwIDAwLS42MjguNjRjMCAuMzU0LjI4LjYzOS42MjguNjM5YS42My42MyAwIDAwLjYyNy0uNjA2bC4wMDEtLjAzNGEuNjIuNjIgMCAwMC0uNjI4LS42NHptNS4xODIgOS4xM2EuNjMxLjYzMSAwIDAwLS42MjguNjRjMCAuMzU1LjI3OS42NC42MjguNjRhLjYzMS42MzEgMCAwMC42MjgtLjY0YzAtLjM1NS0uMjgtLjY0LS42MjgtLjY0em0xMC4zOC4wMThhLjYzMS42MzEgMCAwMC0uNjI4LjY0YzAgLjM1NS4yOC42NC42MjguNjRhLjYzMS42MzEgMCAwMC42MjgtLjY0YzAtLjM1NS0uMjc5LS42NC0uNjI4LS42NHptNS4xODItOS4xNDhhLjYzMS42MzEgMCAwMC0uNjI4LjY0YzAgLjM1NC4yNzkuNjM5LjYyOC42MzlhLjYzMS42MzEgMCAwMC42MjgtLjY0YzAtLjM1NS0uMjgtLjY0LS42MjgtLjY0em0tLjM4NC00Ljk5MmEuMjQuMjQgMCAwMC4yNDQtLjI0OS4yNC4yNCAwIDAwLS4yNDQtLjI0OS4yNC4yNCAwIDAwLS4yNDQuMjQ5YzAgLjE0Mi4xMjIuMjQ5LjI0NC4yNDl6TTExLjk5MS40OTdhLjI0LjI0IDAgMDAuMjQ1LS4yNDhBLjI0LjI0IDAgMDAxMS45OSAwYS4yNC4yNCAwIDAwLS4yNDQuMjQ5YzAgLjEzMy4xMDguMjM2LjIyMy4yNDdsLjAyMS4wMDF6TTIuMDExIDYuMzZhLjI0LjI0IDAgMDAuMjQ1LS4yNDkuMjQuMjQgMCAwMC0uMjQ0LS4yNDkuMjQuMjQgMCAwMC0uMjQ0LjI0OS4yNC4yNCAwIDAwLjI0NC4yNDl6bTAgMTEuMjYzYS4yNC4yNCAwIDAwLS4yNDMuMjQ4LjI0LjI0IDAgMDAuMjQ0LjI0OS4yNC4yNCAwIDAwLjI0NC0uMjQ5LjI1Mi4yNTIgMCAwMC0uMjQ0LS4yNDh6bTE5Ljk5NS0uMDE4YS4yNC4yNCAwIDAwLS4yNDUuMjQ4LjI0LjI0IDAgMDAuMjQ1LjI1LjI0LjI0IDAgMDAuMjQ0LS4yNS4yNTIuMjUyIDAgMDAtLjI0NC0uMjQ4eiIgZmlsbD0iIzM4NTlGRiIgZmlsbC1ydWxlPSJub256ZXJvIj48L3BhdGg+PC9zdmc+",
+  "zai": "data:image/svg+xml;base64,PHN2ZyBmaWxsPSJjdXJyZW50Q29sb3IiIGZpbGwtcnVsZT0iZXZlbm9kZCIgaGVpZ2h0PSIxZW0iIHN0eWxlPSJmbGV4Om5vbmU7bGluZS1oZWlnaHQ6MSIgdmlld0JveD0iMCAwIDI0IDI0IiB3aWR0aD0iMWVtIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjx0aXRsZT5aLmFpPC90aXRsZT48cGF0aCBkPSJNMTIuMTA1IDJMOS45MjcgNC45NTNILjY1M0wyLjgzIDJoOS4yNzZ6TTIzLjI1NCAxOS4wNDhMMjEuMDc4IDIyaC05LjI0MmwyLjE3NC0yLjk1Mmg5LjI0NHpNMjQgMkw5LjI2NCAyMkgwTDE0LjczNiAySDI0eiI+PC9wYXRoPjwvc3ZnPg==",
+  "qwen-cn": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPlF3ZW48L3RpdGxlPjxwYXRoIGQ9Ik0xOS43MTMgMi44MjVoLTUuOTA3YzAtLjI1MS0uMDY2LS41MDMtLjE5Ni0uNzI4TDEyLjgxOS43MjhBMS40NiAxLjQ2IDAgMCAwIDExLjU1OSAwaC0xLjU4Yy0uNTIgMC0xIC4yNzUtMS4yNi43MjhsLTIuNDIgNC4xOWExLjQ1IDEuNDUgMCAwIDAgMCAxLjQ1M2wuNzkxIDEuMzdjLjI2LjQ0OC43NC43MjcgMS4yNi43MjdoMTEuMzZjLjUyIDAgMS0uMjc1IDEuMjYtLjcyOGwuNzktMS4zN2ExLjQ1IDEuNDUgMCAwIDAgMC0xLjQ1MWwtLjc5LTEuMzdhMS40NiAxLjQ2IDAgMCAwLTEuMjYtLjcyOHpNLjE5NSA5LjkwNWwyLjk1MSA1LjExNWExLjQ2IDEuNDYgMCAwIDAtLjUzMS41MzFsLS43OTEgMS4zN2ExLjQ1IDEuNDUgMCAwIDAgMCAxLjQ1MmwuNzkgMS4zN2MuMjYuNDQ4Ljc0LjcyNyAxLjI2LjcyN2g0Ljg0Yy41MiAwIDEtLjI3NSAxLjI2LS43MjhsLjc5LTEuMzdhMS40NSAxLjQ1IDAgMCAwIDAtMS40NTFMNS4wODYgNy4wODNhMS40NiAxLjQ2IDAgMCAwLTEuMjYtLjcyOGgtMS41OGMtLjUyIDAtMSAuMjc2LTEuMjYuNzI4bC0uNzkgMS4zN2ExLjQ1IDEuNDUgMCAwIDAgMCAxLjQ1Mm0xNS44ODggMTMuMzY3IDIuOTUxLTUuMTE1Yy4yMTcuMTI1LjQ2OS4xOTYuNzI4LjE5NmgxLjU4MmMuNTIgMCAxLS4yNzUgMS4yNi0uNzI4bC43OS0xLjM3YTEuNDUgMS40NSAwIDAgMCAwLTEuNDUxbC0yLjQyLTQuMTkxYTEuNDYgMS40NiAwIDAgMC0xLjI1OS0uNzI4aC0xLjU4MmMtLjUyIDAtMSAuMjc2LTEuMjU5LjcyOGwtNS42NzggOS44MzhhMS40NSAxLjQ1IDAgMCAwIDAgMS40NTJsLjc5IDEuMzdjLjI2LjQ0OC43NC43MjcgMS4yNi43MjdoMS41ODJjLjUyIDAgMS0uMjc1IDEuMjYtLjcyOHoiIGZpbGw9IiMwODJkZmYiPjwvcGF0aD48L3N2Zz4=",
+  "ark": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPlZvbGNlbmdpbmU8L3RpdGxlPjxwYXRoIGQ9Ik0xOS40NCAxMC4xNTNsLTIuOTM2IDExLjU4NmEuMjE1LjIxNSAwIDAwLjIxNC4yNjFoNS44N2EuMjE1LjIxNSAwIDAwLjIxNC0uMjYxbC0yLjk1LTExLjU4NmEuMjE0LjIxNCAwIDAwLS40MTIgMHpNMy4yOCAxMi43NzhsLTIuMjc1IDguOTZBLjIxNC4yMTQgMCAwMDEuMjIgMjJoNC41MzJhLjIxMi4yMTIgMCAwMC4yMTQtLjE2NS4yMTQuMjE0IDAgMDAwLS4wOTdsLTIuMjc2LTguOTZhLjIxNC4yMTQgMCAwMC0uNDEgMHoiIGZpbGw9IiMwMEU1RTUiPjwvcGF0aD48cGF0aCBkPSJNNy4yOSA1LjM1OUwzLjE0OCAyMS43MzhhLjIxNS4yMTUgMCAwMC4yMDMuMjYxaDguMjlhLjIxNC4yMTQgMCAwMC4yMTUtLjI2MUw3LjcgNS4zNThhLjIxNC4yMTQgMCAwMC0uNDEgMHoiIGZpbGw9IiMwMDZFRkYiPjwvcGF0aD48cGF0aCBkPSJNMTQuNDQuMTVhLjIxNC4yMTQgMCAwMC0uNDEgMEw4LjM2NiAyMS43MzlhLjIxNC4yMTQgMCAwMC4yMTQuMjYxSDE5LjlhLjIxNi4yMTYgMCAwMC4xNzEtLjA3OC4yMTQuMjE0IDAgMDAuMDQ0LS4xODNMMTQuNDM5LjE1eiIgZmlsbD0iIzAwNkVGRiI+PC9wYXRoPjxwYXRoIGQ9Ik0xMC4yNzggNy43NDFMNi42ODUgMjEuNzM2YS4yMTQuMjE0IDAgMDAuMjE0LjI2NGg3LjE3YS4yMTUuMjE1IDAgMDAuMjE0LS4yNjRMMTAuNjg4IDcuNzQxYS4yMTQuMjE0IDAgMDAtLjQxIDB6IiBmaWxsPSIjMDBFNUU1Ij48L3BhdGg+PC9zdmc+",
+  "openrouter": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPk9wZW5Sb3V0ZXI8L3RpdGxlPjxwYXRoIGQ9Ik0xOC42NTQgMy44N2E1LjA4NyA1LjA4NyAwIDExMCAxMC4xNzRMMjMuNyAxOS4wOWMuNjQuNjQxLjE4NyAxLjczNy0uNzIgMS43MzdIOC40OGE4LjQ3OSA4LjQ3OSAwIDAxMC0xNi45NThoMTAuMTc1ek04LjQ3OSA3LjI2YTUuMDg3IDUuMDg3IDAgMTAwIDEwLjE3NiA1LjA4NyA1LjA4NyAwIDAwMC0xMC4xNzV6IiBmaWxsPSIjQzhGRjAwIj48L3BhdGg+PC9zdmc+",
+  "siliconflow": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPlNpbGljb25DbG91ZDwvdGl0bGU+PHBhdGggY2xpcC1ydWxlPSJldmVub2RkIiBkPSJNMjIuOTU2IDYuNTIxSDEyLjUyMmMtLjU3NyAwLTEuMDQ0LjQ2OC0xLjA0NCAxLjA0NHYzLjEzYzAgLjU3Ny0uNDY2IDEuMDQ0LTEuMDQzIDEuMDQ0SDEuMDQ0Yy0uNTc3IDAtMS4wNDQuNDY3LTEuMDQ0IDEuMDQ0djQuMTc0QzAgMTcuNTMzLjQ2NyAxOCAxLjA0NCAxOGgxMC40MzRjLjU3NyAwIDEuMDQ0LS40NjcgMS4wNDQtMS4wNDN2LTMuMTNjMC0uNTc4LjQ2Ni0xLjA0NCAxLjA0My0xLjA0NGg5LjM5MWMuNTc3IDAgMS4wNDQtLjQ2NyAxLjA0NC0xLjA0NFY3LjU2NWMwLS41NzYtLjQ2Ny0xLjA0NC0xLjA0NC0xLjA0NHoiIGZpbGw9IiM2RTI5RjYiIGZpbGwtcnVsZT0iZXZlbm9kZCI+PC9wYXRoPjwvc3ZnPg==",
+  "groq": "data:image/svg+xml;base64,PHN2ZyBmaWxsPSJjdXJyZW50Q29sb3IiIGZpbGwtcnVsZT0iZXZlbm9kZCIgaGVpZ2h0PSIxZW0iIHN0eWxlPSJmbGV4Om5vbmU7bGluZS1oZWlnaHQ6MSIgdmlld0JveD0iMCAwIDI0IDI0IiB3aWR0aD0iMWVtIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjx0aXRsZT5Hcm9xPC90aXRsZT48cGF0aCBkPSJNMTIuMDM2IDJjLTMuODUzLS4wMzUtNyAzLTcuMDM2IDYuNzgxLS4wMzUgMy43ODIgMy4wNTUgNi44NzIgNi45MDggNi45MDdoMi40MnYtMi41NjZoLTIuMjkyYy0yLjQwNy4wMjgtNC4zOC0xLjg2Ni00LjQwOC00LjIzLS4wMjktMi4zNjIgMS45MDEtNC4yOTggNC4zMDgtNC4zMjZoLjFjMi40MDcgMCA0LjM1OCAxLjkxNSA0LjM2NSA0LjI3OHY2LjMwNWMwIDIuMzQyLTEuOTQ0IDQuMjUtNC4zMjMgNC4yNzlhNC4zNzUgNC4zNzUgMCAwMS0zLjAzMy0xLjI1MmwtMS44NTEgMS44MThBNyA3IDAgMDAxMi4wMjkgMjJoLjA5MmMzLjgwMy0uMDU2IDYuODU4LTMuMDgzIDYuODc5LTYuODE2di02LjVDMTguOTA3IDQuOTYzIDE1LjgxNyAyIDEyLjAzNiAyeiI+PC9wYXRoPjwvc3ZnPg==",
+  "together": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPnRvZ2V0aGVyLmFpPC90aXRsZT48cGF0aCBkPSJNMjMuMTk3IDQuNTAzQTYgNiAwIDAwMTUgMi4zMDdhNS45NzMgNS45NzMgMCAwMC0yLjk5NSA0LjkzM2w1Ljk5Ni4wMDh2LjUxNWgtNS45OTZjLjAzOS45MzcuMjk4IDEuODcuOCAyLjc0YTYgNiAwIDEwMTAuMzktNnoiIGZpbGw9IiNFRjJDQzEiPjwvcGF0aD48cGF0aCBkPSJNLjgwNSA0LjVBNiA2IDAgMDAzIDEyLjY5N2E1Ljk3MiA1Ljk3MiAwIDAwNS43Ny4xMjdMNS43NzkgNy42MjdsLjQ0Ni0uMjU3IDIuOTk3IDUuMTkyQTYgNiAwIDEwLjgwNCA0LjV6IiBmaWxsPSIjQ0FBRUY1Ij48L3BhdGg+PHBhdGggZD0iTTEyIDIzLjg5NGE2IDYgMCAwMDUuOTk5LTZjMC0yLjEzLTEuMS0zLjk5Ni0yLjc3NS01LjA2bC0zLjAwNSA1LjE4OS0uNDQ0LS4yNTggMi45OTctNS4xOTJBNiA2IDAgMTAxMiAyMy44OTR6IiBmaWxsPSIjRkM0QzAyIj48L3BhdGg+PC9zdmc+",
+  "fireworks": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkZpcmV3b3JrczwvdGl0bGU+PHBhdGggY2xpcC1ydWxlPSJldmVub2RkIiBkPSJNMTQuOCA1bC0yLjgwMSA2Ljc5NUw5LjE5NSA1SDcuMzk3bDMuMDcyIDcuNDI4YTEuNjQgMS42NCAwIDAwMy4wMzguMDAyTDE2LjU5OCA1SDE0Ljh6bTEuMTk2IDEwLjM1Mmw1LjEyNC01LjI0NC0uNjk5LTEuNjY5LTUuNTk2IDUuNzM5YTEuNjY0IDEuNjY0IDAgMDAtLjM0MyAxLjgwNyAxLjY0MiAxLjY0MiAwIDAwMS41MTYgMS4wMTJMMTYgMTdsOC0uMDItLjY5OS0xLjY2OS03LjMwMy4wNDFoLS4wMDJ6TTIuODggMTAuMTA0bC42OTktMS42NjkgNS41OTYgNS43MzljLjQ2OC40NzkuNjAzIDEuMTg5LjM0MyAxLjgwN2ExLjY0MyAxLjY0MyAwIDAxLTEuNTE2IDEuMDEybC04LS4wMTgtLjAwMi4wMDIuNjk5LTEuNjY5IDcuMzAzLjA0Mi01LjEyMi01LjI0NnoiIGZpbGw9IiM1MDE5QzUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+PC9wYXRoPjwvc3ZnPg==",
+  "mistral": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPk1pc3RyYWw8L3RpdGxlPjxwYXRoIGQ9Ik0zLjQyOCAzLjRoMy40Mjl2My40MjhIMy40MjhWMy40em0xMy43MTQgMGgzLjQzdjMuNDI4aC0zLjQzVjMuNHoiIGZpbGw9ImdvbGQiPjwvcGF0aD48cGF0aCBkPSJNMy40MjggNi44MjhoNi44NTd2My40MjlIMy40MjlWNi44Mjh6bTEwLjI4NiAwaDYuODU3djMuNDI5aC02Ljg1N1Y2LjgyOHoiIGZpbGw9IiNGRkFGMDAiPjwvcGF0aD48cGF0aCBkPSJNMy40MjggMTAuMjU4aDE3LjE0NHYzLjQyOEgzLjQyOHYtMy40Mjh6IiBmaWxsPSIjRkY4MjA1Ij48L3BhdGg+PHBhdGggZD0iTTMuNDI4IDEzLjY4NmgzLjQyOXYzLjQyOEgzLjQyOHYtMy40Mjh6bTYuODU4IDBoMy40Mjl2My40MjhoLTMuNDI5di0zLjQyOHptNi44NTYgMGgzLjQzdjMuNDI4aC0zLjQzdi0zLjQyOHoiIGZpbGw9IiNGQTUwMEYiPjwvcGF0aD48cGF0aCBkPSJNMCAxNy4xMTRoMTAuMjg2djMuNDI5SDB2LTMuNDI5em0xMy43MTQgMEgyNHYzLjQyOUgxMy43MTR2LTMuNDI5eiIgZmlsbD0iI0UxMDUwMCI+PC9wYXRoPjwvc3ZnPg==",
+  "nvidia": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPk52aWRpYTwvdGl0bGU+PHBhdGggZD0iTTEwLjIxMiA4Ljk3NlY3LjYyYy4xMjctLjAxLjI1Ni0uMDE3LjM4OC0uMDIxIDMuNTk2LS4xMTcgNS45NTcgMy4xODQgNS45NTcgMy4xODRzLTIuNTQ4IDMuNjQ3LTUuMjgyIDMuNjQ3YTMuMjI3IDMuMjI3IDAgMDEtMS4wNjMtLjE3NXYtNC4xMDljMS40LjE3NCAxLjY4MS44MTIgMi41MjMgMi4yNThsMS44NzMtMS42MjdhNC45MDUgNC45MDUgMCAwMC0zLjY3LTEuODQ2IDYuNTk0IDYuNTk0IDAgMDAtLjcyOS4wNDRtMC00LjQ3NnYyLjAyNWMuMTMtLjAxLjI1OS0uMDE5LjM4OC0uMDI0IDUuMDAyLS4xNzQgOC4yNjEgNC4yMjYgOC4yNjEgNC4yMjZzLTMuNzQzIDQuNjktNy42NDMgNC42OWMtLjMzOCAwLS42NzUtLjAzMS0xLjAwNy0uMDkydjEuMjVjLjI3OC4wMzguNTU4LjA1Ny44MzguMDU3IDMuNjI5IDAgNi4yNTMtMS45MSA4Ljc5NC00LjE2OS40MjEuMzQ3IDIuMTQ2IDEuMTkzIDIuNTAxIDEuNTY0LTIuNDE2IDIuMDgzLTguMDQ4IDMuNzYzLTExLjI0IDMuNzYzLS4zMDggMC0uNjAzLS4wMi0uODk0LS4wNDhWMTkuNUgyNHYtMTVIMTAuMjF6bTAgOS43NTZ2MS4wNjhjLTMuMzU2LS42MTYtNC4yODctNC4yMS00LjI4Ny00LjIxYTcuMTczIDcuMTczIDAgMDE0LjI4Ny0yLjEzOHYxLjE3MmgtLjAwNWEzLjE4MiAzLjE4MiAwIDAwLTIuNTAyIDEuMTc4cy42MTUgMi4yNzYgMi41MDcgMi45MzFtLTUuOTYxLTMuM2MxLjQzNi0xLjkzNSAzLjYwNC0zLjE0OCA1Ljk2MS0zLjMzNlY2LjUyM0M1LjgxIDYuODg3IDIgMTAuNzIzIDIgMTAuNzIzczIuMTU4IDYuNDI3IDguMjEgNy4wMTV2LTEuMTY2QzUuNzcgMTYgNC4yNSAxMC45NTggNC4yNSAxMC45NThoLS4wMDJ6IiBmaWxsPSIjNzRCNzFCIiBmaWxsLXJ1bGU9Im5vbnplcm8iPjwvcGF0aD48L3N2Zz4=",
+  "ollama": "data:image/svg+xml;base64,PHN2ZyBmaWxsPSJjdXJyZW50Q29sb3IiIGZpbGwtcnVsZT0iZXZlbm9kZCIgaGVpZ2h0PSIxZW0iIHN0eWxlPSJmbGV4Om5vbmU7bGluZS1oZWlnaHQ6MSIgdmlld0JveD0iMCAwIDI0IDI0IiB3aWR0aD0iMWVtIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjx0aXRsZT5PbGxhbWE8L3RpdGxlPjxwYXRoIGQ9Ik03LjkwNSAxLjA5Yy4yMTYuMDg1LjQxMS4yMjUuNTg4LjQxLjI5NS4zMDYuNTQ0Ljc0NC43MzQgMS4yNjMuMTkxLjUyMi4zMTUgMS4xLjM2MiAxLjY4YTUuMDU0IDUuMDU0IDAgMDEyLjA0OS0uNjM2bC4wNTEtLjAwNGMuODctLjA3IDEuNzMuMDg3IDIuNDguNDc0LjEwMS4wNTMuMi4xMS4yOTcuMTcuMDUtLjU2OS4xNzItMS4xMzQuMzYtMS42NDQuMTktLjUyLjQzOS0uOTU3LjczMy0xLjI2NGExLjY3IDEuNjcgMCAwMS41ODktLjQxYy4yNTctLjEuNTMtLjExOC43OTYtLjA0Mi40MDEuMTE0Ljc0NS4zNjggMS4wMTYuNzM3LjI0OC4zMzcuNDM0Ljc2OS41NjEgMS4yODcuMjMuOTM0LjI3IDIuMTYzLjExNSAzLjY0NWwuMDUzLjA0LjAyNi4wMTljLjc1Ny41NzYgMS4yODQgMS4zOTcgMS41NjMgMi4zNS40MzUgMS40ODcuMjE2IDMuMTU1LS41MzQgNC4wODhsLS4wMTguMDIxLjAwMi4wMDNjLjQxNy43NjIuNjcgMS41NjcuNzI0IDIuNGwuMDAyLjAzYy4wNjQgMS4wNjUtLjIgMi4xMzctLjgxNCAzLjE5bC0uMDA3LjAxLjAxLjAyNGMuNDcyIDEuMTU3LjYyIDIuMzIyLjQzOCAzLjQ4NmwtLjAwNi4wMzlhLjY1MS42NTEgMCAwMS0uNzQ3LjUzNi42NDguNjQ4IDAgMDEtLjU0LS43NDJjLjE2Ny0xLjAzMy4wMS0yLjA2OS0uNDgtMy4xMjNhLjY0My42NDMgMCAwMS4wNC0uNjE3bC4wMDQtLjAwNmMuNjA0LS45MjQuODU0LTEuODMuOC0yLjcyLS4wNDYtLjc3OS0uMzI1LTEuNTQ0LS44LTIuMjczYS42NDQuNjQ0IDAgMDEuMTgtLjg4NmwuMDA5LS4wMDZjLjI0My0uMTU5LjQ2Ny0uNTY1LjU4LTEuMTJhNC4yMjkgNC4yMjkgMCAwMC0uMDk1LTEuOTc0Yy0uMjA1LS43LS41OC0xLjI4NC0xLjEwNS0xLjY4My0uNTk1LS40NTQtMS4zODMtLjY3My0yLjM4LS42MWEuNjUzLjY1MyAwIDAxLS42MzItLjM3MWMtLjMxNC0uNjY1LS43NzItMS4xNDEtMS4zNDMtMS40MzZhMy4yODggMy4yODggMCAwMC0xLjc3Mi0uMzMyYy0xLjI0NS4wOTktMi4zNDMuODAxLTIuNjcgMS42ODZhLjY1Mi42NTIgMCAwMS0uNjEuNDI1Yy0xLjA2Ny4wMDItMS44OTMuMjUyLTIuNDk3LjcwMy0uNTIyLjM5LS44NzguOTM1LTEuMDY2IDEuNTg4YTQuMDcgNC4wNyAwIDAwLS4wNjggMS44ODZjLjExMi41NTguMzMxIDEuMDIuNTgyIDEuMjY5bC4wMDguMDA3Yy4yMTIuMjA3LjI1Ny41My4xMDkuNzg1LS4zNi42MjItLjYyOSAxLjU0OS0uNjczIDIuNDQtLjA1IDEuMDE4LjE4NiAxLjkwMi43MTkgMi41MzZsLjAxNi4wMTlhLjY0My42NDMgMCAwMS4wOTUuNjljLS41NzYgMS4yMzYtLjc1MyAyLjI1Mi0uNTYyIDMuMDUyYS42NTIuNjUyIDAgMDEtMS4yNjkuMjk4Yy0uMjQzLTEuMDE4LS4wNzgtMi4xODQuNDczLTMuNDk4bC4wMTQtLjAzNS0uMDA4LS4wMTJhNC4zMzkgNC4zMzkgMCAwMS0uNTk4LTEuMzA5bC0uMDA1LS4wMTlhNS43NjQgNS43NjQgMCAwMS0uMTc3LTEuNzg1Yy4wNDQtLjkxLjI3OC0xLjg0Mi42MjItMi41OWwuMDEyLS4wMjYtLjAwMi0uMDAyYy0uMjkzLS40MTgtLjUxLS45NTMtLjYzLTEuNTQ1bC0uMDA1LS4wMjRhNS4zNTIgNS4zNTIgMCAwMS4wOTMtMi40OWMuMjYyLS45MTUuNzc3LTEuNzAxIDEuNTM2LTIuMjY5LjA2LS4wNDUuMTIzLS4wOS4xODYtLjEzMi0uMTU5LTEuNDkzLS4xMTktMi43My4xMTItMy42Ny4xMjctLjUxOC4zMTQtLjk1LjU2Mi0xLjI4Ny4yNy0uMzY4LjYxNC0uNjIyIDEuMDE1LS43MzcuMjY2LS4wNzYuNTQtLjA1OS43OTcuMDQyem00LjExNiA5LjA5Yy45MzYgMCAxLjguMzEzIDIuNDQ2Ljg1NS42My41MjcgMS4wMDUgMS4yMzUgMS4wMDUgMS45NCAwIC44ODgtLjQwNiAxLjU4LTEuMTMzIDIuMDIyLS42Mi4zNzUtMS40NTEuNTU3LTIuNDAzLjU1Ny0xLjAwOSAwLTEuODcxLS4yNTktMi40OTMtLjczNC0uNjE3LS40Ny0uOTYzLTEuMTMtLjk2My0xLjg0NSAwLS43MDcuMzk4LTEuNDE3IDEuMDU2LTEuOTQ2LjY2OC0uNTM3IDEuNTUtLjg0OSAyLjQ4NS0uODQ5em0wIC44OTZhMy4wNyAzLjA3IDAgMDAtMS45MTYuNjVjLS40NjEuMzctLjcyMi44MzUtLjcyMiAxLjI1IDAgLjQyOC4yMS44MjkuNjEgMS4xMzQuNDU1LjM0NyAxLjEyNC41NDggMS45NDMuNTQ4Ljc5OSAwIDEuNDczLS4xNDcgMS45MzItLjQyNi40NjMtLjI4LjctLjY4Ni43LTEuMjU3IDAtLjQyMy0uMjQ2LS44OS0uNjgzLTEuMjU2LS40ODQtLjQwNS0xLjE0LS42NDMtMS44NjQtLjY0M3ptLjY2MiAxLjIxbC4wMDQuMDA0Yy4xMi4xNTEuMDk1LjM3LS4wNTYuNDlsLS4yOTIuMjN2LjQ0NmEuMzc1LjM3NSAwIDAxLS4zNzYuMzczLjM3NS4zNzUgMCAwMS0uMzc2LS4zNzN2LS40NmwtLjI3MS0uMjE4YS4zNDcuMzQ3IDAgMDEtLjA1Mi0uNDkuMzUzLjM1MyAwIDAxLjQ5NC0uMDUxbC4yMTUuMTcyLjIyLS4xNzRhLjM1My4zNTMgMCAwMS40OS4wNTF6bS01LjA0LTEuOTE5Yy40NzggMCAuODY3LjM5Ljg2Ny44NzFhLjg3Ljg3IDAgMDEtLjg2OC44NzEuODcuODcgMCAwMS0uODY3LS44Ny44Ny44NyAwIDAxLjg2Ny0uODcyem04LjcwNiAwYy40OCAwIC44NjguMzkuODY4Ljg3MWEuODcuODcgMCAwMS0uODY4Ljg3MS44Ny44NyAwIDAxLS44NjctLjg3Ljg3Ljg3IDAgMDEuODY3LS44NzJ6TTcuNDQgMi4zbC0uMDAzLjAwMmEuNjU5LjY1OSAwIDAwLS4yODUuMjM4bC0uMDA1LjAwNmMtLjEzOC4xODktLjI1OC40NjctLjM0OC44MzItLjE3LjY5Mi0uMjE2IDEuNjMxLS4xMjQgMi43ODIuNDMtLjEyOC44OTktLjIwOCAxLjQwNC0uMjM3bC4wMS0uMDAxLjAxOS0uMDM0Yy4wNDYtLjA4Mi4wOTUtLjE2MS4xNDgtLjIzOS4xMjMtLjc3MS4wMjItMS42OTItLjI1My0yLjQ0NC0uMTM0LS4zNjQtLjI5Ny0uNjUtLjQ1My0uODEzYS42MjguNjI4IDAgMDAtLjEwNy0uMDlMNy40NCAyLjN6bTkuMTc0LjA0bC0uMDAyLjAwMWEuNjI4LjYyOCAwIDAwLS4xMDcuMDljLS4xNTYuMTYzLS4zMi40NS0uNDUzLjgxNC0uMjkuNzk0LS4zODcgMS43NzYtLjIzIDIuNTcybC4wNTguMDk3LjAwOC4wMTRoLjAzYTUuMTg0IDUuMTg0IDAgMDExLjQ2Ni4yMTJjLjA4Ni0xLjEyNC4wMzgtMi4wNDMtLjEyOC0yLjcyMi0uMDktLjM2NS0uMjEtLjY0My0uMzQ5LS44MzJsLS4wMDQtLjAwNmEuNjU5LjY1OSAwIDAwLS4yODUtLjIzOWgtLjAwNHoiPjwvcGF0aD48L3N2Zz4=",
+  "lmstudio": "data:image/svg+xml;base64,PHN2ZyBmaWxsPSJjdXJyZW50Q29sb3IiIGZpbGwtcnVsZT0iZXZlbm9kZCIgaGVpZ2h0PSIxZW0iIHN0eWxlPSJmbGV4Om5vbmU7bGluZS1oZWlnaHQ6MSIgdmlld0JveD0iMCAwIDI0IDI0IiB3aWR0aD0iMWVtIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjx0aXRsZT5MTSBTdHVkaW88L3RpdGxlPjxwYXRoIGQ9Ik0yLjg0IDJhMS4yNzMgMS4yNzMgMCAxMDAgMi41NDdoMTQuMTA3YTEuMjczIDEuMjczIDAgMTAwLTIuNTQ3SDIuODR6TTcuOTM1IDUuMzNhMS4yNzMgMS4yNzMgMCAwMDAgMi41NDhIMjIuMDRhMS4yNzQgMS4yNzQgMCAwMDAtMi41NDdINy45MzV6TTMuNjI0IDkuOTM1YzAtLjcwNC41Ny0xLjI3NCAxLjI3NC0xLjI3NGgxNC4xMDZhMS4yNzQgMS4yNzQgMCAwMTAgMi41NDdINC44OThjLS43MDMgMC0xLjI3NC0uNTctMS4yNzQtMS4yNzN6TTEuMjczIDEyLjE4OGExLjI3MyAxLjI3MyAwIDEwMCAyLjU0N0gxNS4zOGExLjI3NCAxLjI3NCAwIDAwMC0yLjU0N0gxLjI3M3pNMy42MjQgMTYuNzkyYzAtLjcwNC41Ny0xLjI3NCAxLjI3NC0xLjI3NGgxNC4xMDZhMS4yNzMgMS4yNzMgMCAxMTAgMi41NDdINC44OThjLS43MDMgMC0xLjI3NC0uNTctMS4yNzQtMS4yNzN6TTEzLjAyOSAxOC44NDlhMS4yNzMgMS4yNzMgMCAxMDAgMi41NDdoOS42OThhMS4yNzMgMS4yNzMgMCAxMDAtMi41NDdoLTkuNjk4eiIgZmlsbC1vcGFjaXR5PSIuMyI+PC9wYXRoPjxwYXRoIGQ9Ik0yLjg0IDJhMS4yNzMgMS4yNzMgMCAxMDAgMi41NDdoMTAuMjg3YTEuMjc0IDEuMjc0IDAgMDAwLTIuNTQ3SDIuODR6TTcuOTM1IDUuMzNhMS4yNzMgMS4yNzMgMCAwMDAgMi41NDhIMTguMjJhMS4yNzQgMS4yNzQgMCAwMDAtMi41NDdINy45MzV6TTMuNjI0IDkuOTM1YzAtLjcwNC41Ny0xLjI3NCAxLjI3NC0xLjI3NGgxMC4yODZhMS4yNzMgMS4yNzMgMCAwMTAgMi41NDdINC44OThjLS43MDMgMC0xLjI3NC0uNTctMS4yNzQtMS4yNzN6TTEuMjczIDEyLjE4OGExLjI3MyAxLjI3MyAwIDEwMCAyLjU0N0gxMS41NmExLjI3NCAxLjI3NCAwIDAwMC0yLjU0N0gxLjI3M3pNMy42MjQgMTYuNzkyYzAtLjcwNC41Ny0xLjI3NCAxLjI3NC0xLjI3NGgxMC4yODZhMS4yNzMgMS4yNzMgMCAxMTAgMi41NDdINC44OThjLS43MDMgMC0xLjI3NC0uNTctMS4yNzQtMS4yNzN6TTEzLjAyOSAxOC44NDlhMS4yNzMgMS4yNzMgMCAxMDAgMi41NDdoNS43OGExLjI3MyAxLjI3MyAwIDEwMC0yLjU0N2gtNS43OHoiPjwvcGF0aD48L3N2Zz4=",
+  "vllm": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPnZMTE08L3RpdGxlPjxwYXRoIGQ9Ik0wIDQuOTczaDkuMzI0VjIzTDAgNC45NzN6IiBmaWxsPSIjRkRCNTE1Ij48L3BhdGg+PHBhdGggZD0iTTEzLjk4NiA0LjM1MUwyMi4zNzggMGwtNi4yMTYgMjNIOS4zMjRsNC42NjItMTguNjQ5eiIgZmlsbD0iIzMwQTJGRiI+PC9wYXRoPjwvc3ZnPg==",
+  "llamacpp": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgdmlld0JveD0iMCAwIDUxMiA1MTIiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuMjQgMTAuMjQpIHNjYWxlKDAuOTYpIj4KICAgIDxwYXRoIGQ9Ik0yNDQuOTUgOEMyMTUuMjMzIDggMTg3Ljc3NCAyMy44NTkxIDE3Mi45MjMgNDkuNTk5OUw5NS42MDA5IDE4My42MjVDNjAuMjE2MiAyNDQuOTU5IDEwNC40ODEgMzIxLjYgMTc1LjI5IDMyMS42SDIwOEwzMTYuOTc3IDEzMi43MDhDMzQ4Ljk1OSA3Ny4yNzE5IDMwOC45NSA4IDI0NC45NSA4Wk0yMDggMzIxLjZIMzUxLjk0N0M0MTUuOTgyIDMyMS42IDQ1Ni4wMTMgMzkwLjkxIDQyNC4wMTMgNDQ2LjM3N0M0MDkuMTU1IDQ3Mi4xMzIgMzgxLjY4MSA0ODggMzUxLjk0NyA0ODhIMjcxLjI5QzIwMC40ODEgNDg4IDE1Ni4yMTYgNDExLjM1OSAxOTEuNjAxIDM1MC4wMjZMMjA4IDMyMS42WiIgZmlsbD0iIzExMTExMSIvPgogICAgPHBhdGggZD0iTTIwOCAzMjEuNkgxNkwxMDYuNDYyIDE2NC44TDIwOCAzMjEuNloiIGZpbGw9IiMxMTExMTEiLz4KICAgIDxwYXRoIGQ9Ik0zODguOTIzIDhMMjA4IDMyMS42TDI1My42IDhIMzg4LjkyM1oiIGZpbGw9IiMxMTExMTEiLz4KICAgIDxwYXRoIGQ9Ik0zMDQgNDg4SDExMkwyMDIuNDYyIDMzMS4yTDMwNCA0ODhaIiBmaWxsPSIjMTExMTExIi8+CiAgICA8cGF0aCBkPSJNNDk2IDMyMS42SDIwOEw0MTkuMzk5IDQ1NC40TDQ5NiAzMjEuNloiIGZpbGw9IiMxMTExMTEiLz4KPC9nPjwvc3ZnPgo="
+};
+BRAND_LOGOS["qwen-sg"] = BRAND_LOGOS["qwen-cn"];
+Object.freeze(BRAND_LOGOS);
+const markFor = p => {
+  const src = p && Object.hasOwn(BRAND_LOGOS,p.id) && BRAND_LOGOS[p.id];
+  return el("span", { class:"provider-mark", "aria-hidden":"true" },
+    src ? el("img", {src,alt:"",draggable:"false",decoding:"async"}) : el("span",{class:"provider-generic",html:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7.5h.01M7 17h.01M11 7.5h6M11 17h6" stroke-linecap="round"/></svg>'}));
+};
+const browseProviders = () => move({ page:"catalog", catalogBack:view.page, catalogQuery:"", catalogGroup:"all" });
+// Brand labels stay compact in the cells; title and accessible label preserve
+// the full provider names and protocol. Never identify user endpoints by name.
+const HONEY_NAMES = {
+  openai:["OpenAI","OpenAI"],claude:["Claude","Claude"],gemini:["Gemini","Gemini"],
+  kimi:["Kimi","Kimi"],zhipu:["智谱 GLM","GLM"],zai:["Z.AI","Z.AI"],
+  "qwen-cn":["百炼 北京","Qwen CN"],"qwen-sg":["百炼 新加坡","Qwen SG"],
+  ark:["火山方舟","Volcengine"],siliconflow:["硅基流动","SiliconFlow"],
+  nvidia:["NVIDIA","NVIDIA"],magpie:["Magpie","Magpie"]
+};
+const honeyName=p=>Object.hasOwn(HONEY_NAMES,p.id)?HONEY_NAMES[p.id][state.lang==="zh"?0:1]:presetName(p);
+// One bounded animation frame per pointer event. Calculate from stable button
+// rectangles, then apply paint-only variables, so hovering can never retarget a click.
+// No repeating timer; stop when the pointer leaves, scrolls or the page changes.
+function glassMotion(list) {
+  let frame=0, pointer=null;
+  const reduce=window.matchMedia("(prefers-reduced-motion: reduce)");
+  const tiles=()=>Array.from(list.querySelectorAll(".provider-tile"));
+  const reset=()=>{
+    if(frame) cancelAnimationFrame(frame);
+    frame=0;pointer=null;
+    for(const tile of tiles()) for(const k of ["--lens-scale","--shine-x","--shine-y","--glow"]) tile.style.removeProperty(k);
+  };
+  const paint=()=>{
+    frame=0;
+    if(!pointer||reduce.matches||!list.isConnected)return;
+    const points=tiles().map(tile=>[tile,tile.getBoundingClientRect()]);
+    const bounds=list.getBoundingClientRect();
+    for(const [tile,r] of points){
+      if(r.bottom<bounds.top||r.top>bounds.bottom)continue;
+      const dx=pointer.x-(r.x+r.width/2),dy=pointer.y-(r.y+r.height*.40);
+      const distance=Math.hypot(dx,dy), strength=Math.max(0,1-distance/145);
+      const v=strength*strength;
+      const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+      tile.style.setProperty("--lens-scale",(1+.20*v).toFixed(3));
+      tile.style.setProperty("--glow",v.toFixed(3));
+      tile.style.setProperty("--shine-x",clamp(50+dx*.5,12,88).toFixed(1)+"%");
+      tile.style.setProperty("--shine-y",clamp(42+dy*.5,10,90).toFixed(1)+"%");
+    }
+  };
+  list.addEventListener("pointermove",e=>{
+    if(list.classList.contains("is-list"))return;
+    if(reduce.matches||e.pointerType==="touch"){reset();return;}
+    pointer={x:e.clientX,y:e.clientY};
+    if(!frame)frame=requestAnimationFrame(paint);
+  },{passive:true});
+  list.addEventListener("pointerleave",reset);
+  list.addEventListener("pointercancel",reset);
+  list.addEventListener("scroll",reset,{passive:true});
+  return reset;
+}
+
+function providerCatalog() {
+  const all = (state.provider_presets || []).filter(p => !!p[view.side]);
+  const list = el("div", { class:"provider-grid", id:"provider-list", role:"group", "aria-label":pw("catalog") });
+  const resetMotion=glassMotion(list);
+  const layouts=el("div",{class:"catalog-layout",role:"group","aria-label":state.lang==="zh"?"显示样式":"Display layout"});
+  const layoutOf=()=>state.catalog_layout==="honeycomb"?"honeycomb":"list";
+  const layoutNames=state.lang==="zh"?{honeycomb:"蜂窝视图",list:"列表视图"}:{honeycomb:"Honeycomb view",list:"List view"};
+  const layoutIcons={
+    honeycomb:'<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="4" r="2.25"/><circle cx="15" cy="4" r="2.25"/><circle cx="10" cy="10" r="2.25"/><circle cx="5" cy="16" r="2.25"/><circle cx="15" cy="16" r="2.25"/></svg>',
+    list:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M7 5h10M7 10h10M7 15h10"/><path stroke-width="2.4" d="M3 5h.01M3 10h.01M3 15h.01"/></svg>'
+  };
+  for(const value of ["honeycomb","list"]) layouts.append(el("button",{id:"catalog-layout-"+value,type:"button","data-layout":value,title:layoutNames[value],"aria-label":layoutNames[value],html:layoutIcons[value],onclick:()=>{
+    if(layoutOf()===value)return;
+    state.catalog_layout=value;render();tell("catalog-layout",{value});
+  }}));
+  const count = el("span", { id:"provider-count", role:"status" });
+  const filter = el("div", { class:"provider-filters", role:"group", "aria-label":pw("catalog") });
+  const render = () => {
+    resetMotion();
+    const q = bare(view.catalogQuery || ""), group = view.catalogGroup || "all";
+    const layout=layoutOf();
+    list.classList.toggle("is-list",layout==="list");
+    for(const b of layouts.children)b.setAttribute("aria-pressed",String(b.dataset.layout===layout));
+    const matches = all.filter(p => (group === "all" || p.group === group) && (!q || [p.zh,p.en,p.id,p[view.side],honeyName(p),pw(p.group)].some(x=>bare(x).includes(q))));
+    count.textContent = pw("matching")(matches.length);
+    for(const b of filter.children) b.setAttribute("aria-pressed",String(b.dataset.group===group));
+    const tile=(p,i)=>{
+      const protocol=view.side==="hear"?pw("roleSpeech"):p.protocol;
+      return el("button",{class:"provider-tile",id:"preset-"+p.id,title:presetName(p),"aria-label":presetName(p)+" — "+protocol,onclick:()=>move({page:"service",id:"",up:"catalog",preset:p.id,form:{url:p[view.side],name:presetName(p),key:"",model:""}})},
+        el("span",{class:"honey-content honey-entry",style:"--delay:"+Math.min(i*36,252)+"ms"},el("span",{class:"glass-lens"},markFor(p)),
+          el("span",{class:"provider-copy"},el("b",{},honeyName(p)),el("small",{},protocol))));
+    };
+    if(layout==="list"){
+      list.replaceChildren(matches.length?el("div",{class:"provider-list"},matches.map(p=>{
+        const protocol=view.side==="hear"?pw("roleSpeech"):p.protocol;
+        return el("button",{class:"provider-tile provider-list-row",id:"preset-"+p.id,title:presetName(p),"aria-label":presetName(p)+" — "+protocol,onclick:()=>move({page:"service",id:"",up:"catalog",preset:p.id,form:{url:p[view.side],name:presetName(p),key:"",model:""}})},
+          el("span",{class:"row-brand"},markFor(p)),el("span",{class:"provider-copy"},el("b",{title:presetName(p)},presetName(p)),el("small",{},protocol)),el("span",{class:"provider-chevron","aria-hidden":"true"},icon("more")));
+      })):el("p",{class:"provider-inline-empty",role:"status"},pw("noMatch")));
+      list.scrollTop=0;
+      return;
+    }
+    const rows=[];
+    for(let i=0,row=0;i<matches.length;row++){
+      const n=row%2===0?3:2;
+      rows.push(el("div",{class:"honey-row"},matches.slice(i,i+n).map((p,j)=>tile(p,i+j))));
+      i+=n;
+    }
+    list.replaceChildren(matches.length?el("div",{class:"honeycomb"},rows):el("p",{class:"provider-inline-empty",role:"status"},pw("noMatch")));
+    list.scrollTop=0;
+  };
+  for(const group of ["all","official","gateway","local"]) filter.append(el("button",{type:"button","data-group":group,id:"filter-"+group,onclick:()=>{view.catalogGroup=group;render();}},pw(group)));
+  const search = el("input",{id:"provider-search",type:"search","aria-label":pw("search"),placeholder:pw("search"),autocomplete:"off",spellcheck:"false",value:view.catalogQuery||"",oninput:e=>{view.catalogQuery=e.target.value;render();}});
+  render();
+  return [el("div",{class:"catalog-title"},el("h1",{},pw("catalog")),layouts),el("p",{class:"note1",style:"margin-top:7px"},pw("catalogSub")),
+    el("div",{class:"provider-search"},el("span",{"aria-hidden":"true",html:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6.5" cy="6.5" r="4.4"/><path d="m10 10 4 4"/></svg>'}),search),
+    filter,el("div",{class:"provider-section",style:"margin:2px 0 7px"},el("span",{},view.side==="hear"?pw("roleSpeech"):pw("roleWork")),count),list,
+    el("div",{class:"provider-bottom"},el("span",{},pw("defaultCustom")),go(pw("customEndpoint"),()=>move({page:"service",id:"",up:"catalog",preset:"",form:{}}),{id:"custom-endpoint"}))];
+}
 let asked = 0, offer = null; // offer: shows what is known about the models by now
 // The user's own service: a few lines, and one button that tries it first and uses it then.
 function service() {
@@ -568,11 +802,25 @@ function service() {
   // the key that is there already stays as long as the address leads to the same place; and some services want none
   const old = own && state.services.find((x) => x.id === view.id), kept = () => (old?.key && at(f.url || "") === at(old.url) ? "···· " + old.tail : "");
   const name = () => (f.name || "").trim() || called(f.url || "", old?.id);
+  const preset = presetFor(side, view.preset) || (state.provider_presets || []).find(p => p[side] && p[side] === f.url);
+  const banner = preset && el("div",{class:"provider-banner"},markFor(preset),el("span",{class:"provider-copy"},el("b",{},presetName(preset)),el("small",{},preset.id==="magpie"?(state.lang==="zh"?"本机网关 · 密钥可留空":"Local gateway · optional key"):pw(preset.group==="local"?"localEndpoint":"cloudEndpoint"))));
+  const links = preset && el("div",{class:"provider-links"},el("span",{class:"muted"},preset.id==="magpie"?(state.lang==="zh"?"先启动 Magpie，端口可修改":"Start Magpie; port is editable"):pw("template")),text(pw("docs"),()=>tell("open",{what:"preset-doc:"+preset.id}),{id:"preset-doc"}),preset.key_page && text(pw("keyPage"),()=>tell("open",{what:"preset-key:"+preset.id}),{id:"preset-key"}));
+  const showOrigin = () => {
+    if (!preset) return;
+    const origin = at(f.url || "");
+    const matches = origin === at(preset[side]) || (preset.group === "local" &&
+      origin && origin !== "null" && new URL(origin).hostname === new URL(preset[side]).hostname &&
+      new URL(origin).protocol === new URL(preset[side]).protocol);
+    for (const part of [banner, links]) part.style.display = matches ? "" : "none";
+  };
+  showOrigin();
   // nothing but the name was changed: there is nothing to try
   const renamed = () => old && !view.test && (f.url || "").trim() === old.url && !(f.key || "").trim() && (f.model || "").trim() === old[side] && name() !== old.name;
   const act = () => {
     if (view.test === "run") return;
-    f.model = meant(f.model || "");
+    // Resolve display names before testing. A late model list must never
+    // substitute a different ID between a successful test and activation.
+    if (!view.test?.ok) f.model = meant(f.model || "");
     if (renamed()) {
       old.name = name();
       tell("rename", { id: old.id, name: old.name });
@@ -580,9 +828,10 @@ function service() {
     }
     if (!full()) return;
     const what = { side, id: old?.id || "", name: name(), url: f.url.trim(), key: (f.key || "").trim(), model: f.model.trim(), full: now()?.find(([id]) => id === f.model.trim())?.[1] };
-    if (view.test?.ok) return tell("use", what);
-    tell("test", what);
-    move({ test: "run" });
+    if (view.test?.ok) return tell("use", { ...what, n: view.probe });
+    const probe = ++asked;
+    tell("test", { ...what, n: probe });
+    move({ test: "run", probe });
   };
   const button = go("", act, { id: "try" });
   const press = () => {
@@ -592,14 +841,23 @@ function service() {
   press();
   const input = {};
   const typed = (k) => {
+    const previousOrigin = k === "url" ? at(f.url || "") : "";
     f[k] = k === "model" ? meant(input[k].value) : input[k].value;
+    // A credential typed for one origin must never follow an edited address.
+    if (k === "url" && at(f.url || "") !== previousOrigin) {
+      f.key = ""; f.model = ""; view.names = null;
+      input.key.value = ""; input.model.value = "";
+    }
     // whatever came of the last try is not about this any more
     if (view.test && k !== "name") {
       view.test = null;
       document.getElementById("got")?.remove();
       document.querySelectorAll(".field.off").forEach((e) => e.classList.remove("off"));
     }
-    if (k === "url") input.key.placeholder = kept();
+    if (k === "url") {
+      input.key.placeholder = kept();
+      showOrigin();
+    }
     if (k === "url" && own) input.name.placeholder = called(f.url, old?.id);
     press();
     known();
@@ -618,10 +876,10 @@ function service() {
   // The models the service says it has. To ask for them the key goes to the address that stands there, and half an address may be somebody else's:
   // so not while it is typed, only once both lines are left or it was pasted. Going to another window, for the key perhaps, is not leaving it.
   const of = () => JSON.stringify([side, old?.id, (f.url || "").trim(), (f.key || "").trim()]), now = () => (view.names?.of === of() ? view.names.all : undefined);
-  const ask = (named) => {
+  const ask = (named, refresh = false) => {
     if (view.test === "run" || !/^(https?|wss?):\/\/[^/]/i.test((f.url || "").trim()) || !(named || (f.key || "").trim() || kept())) return;
     const all = now();
-    if (all === undefined || (named && all?.length === 0)) {
+    if (all !== null && (refresh || all === undefined || (named && all?.length === 0))) {
       view.names = { of: of(), n: ++asked, all: null };
       tell("models", { n: asked, side, id: old?.id || "", url: f.url.trim(), key: (f.key || "").trim() });
     }
@@ -637,8 +895,13 @@ function service() {
   const list = el("div", { class: "pop names", id: "names", role: "listbox", "aria-label": w("modelName"), hidden: true });
   const turn = el("span", { class: "turn", html: ICON.down, style: "display:none" }), none = el("p", { class: "none", id: "none", role: "status", hidden: true }, w("noList"));
   let search = false, fit = [], mark = -1; // search: something was typed since it was opened; mark: the one the arrow keys are at
+  const fetchStatus = el("span",{id:"model-list-status",role:"status"});
+  const fetchModels = text(pw("getModels"),()=>{ask(true,true);}, {id:"fetch-models"});
+  const modelTools = el("div",{class:"provider-model-tools"},fetchStatus,fetchModels);
   const known = () => {
     const all = now(), m = input.model;
+    fetchStatus.textContent = all === null ? pw("fetching") : all?.length ? pw("countModels")(all.length) : pw("modelHint");
+    fetchModels.disabled = run || all === null || !/^(https?|wss?):\/\/[^/]/i.test((f.url || "").trim());
     m.placeholder = all === null ? w("listing") : all?.length ? w("choose") : "";
     turn.style.display = all?.length && !run ? "grid" : "none";
     none.hidden = !(all?.length === 0) || !!view.test;
@@ -685,6 +948,7 @@ function service() {
   offer = () => {
     known();
     const all = now();
+    if (view.test === "run" || view.test?.ok) return;
     if (document.activeElement !== input.model) input.model.value = shown(f.model = meant(f.model || ""));
     if (all?.length === 1 && !(f.model || "").trim() && !run) return take(all[0]);
     if (all?.length && document.activeElement === input.model) { search = !!(f.model || "").trim(); show(); }
@@ -725,11 +989,13 @@ function service() {
   });
   // an address that is there already, with its key
   setTimeout(() => m.isConnected && !typing() && ask());
-  const form = el("div", { class: "form" }, line("url", w("url"), { placeholder: "https://" }), line("key", "API Key", { type: "password", placeholder: kept() }), model, own && line("name", w("label"), { placeholder: called(f.url || "", old?.id), maxlength: 40 }));
+  const form = el("div", { class: "form" }, line("url", w("url"), { placeholder: "https://" }), line("key", "API Key", { type: "password", placeholder: kept() }), modelTools, model, own && line("name", w("label"), { placeholder: called(f.url || "", old?.id), maxlength: 40 }));
   known();
   return [
+    banner, links,
     form,
     none,
+    el("p",{class:"none",style:"margin-top:8px"},pw("listHint")),
     t && !run && el("p", { class: "got" + (t.ok ? "" : " no"), id: "got", role: "status" }, icon(t.ok ? "good" : "bad"), el("span", {}, t.text)),
     ...(view.sure === "drop" && old ? [
       el("p", { class: "line1", role: "alert", style: "margin-top:auto" }, gone(old)),
@@ -764,12 +1030,18 @@ const more = (tab) => w(owner("work", tab) === "plan" ? "more-plan" : "more-api"
 const speed = (tab) => state.rows.filter((r) => r.id === (tab === "gpt" ? "speed" : "speed-" + tab)).map((r) => choice(r, more(tab)));
 const ear = () => state.rows.filter((r) => r.id === "ear").map((r) => choice(r));
 // Those that are there, each with the model this side uses of it. A press changes to it; one that has no model for this side yet is asked for it first.
-const services = () => el("div", { class: "rows many", style: "margin-top:14px" }, state.services.map((x) => {
+const services = () => el("div", { class: "rows many provider-saved", style: "margin-top:0" }, state.services.map((x) => {
   const { side } = view, on = state.service[side] === x.id;
-  return el("div", { class: "who" + chosen(x.id) }, el("button", { id: "s-" + x.id, "aria-pressed": String(on), disabled: on, onclick: () => (x[side] ? pick(side, x) : change(x)) }, el("span", {}, x.name), el("span", { class: "tiny" }, x.full[side] || x[side] || w("noModel"))),
+  const preset=(state.provider_presets||[]).find(p=>p[side] && p[side]===x.url);
+  return el("div", { class: "who" + chosen(x.id) }, el("button", { id: "s-" + x.id, "aria-pressed": String(on), disabled: on, onclick: () => (x[side] ? pick(side, x) : change(x)) }, el("span",{class:"saved-provider-copy"},markFor(preset),el("span",{class:"provider-copy"},el("span",{},x.name),el("span",{class:"tiny"},x.full[side]||x[side]||w("noModel"))))),
     text(w("edit"), () => change(x), { id: "edit-" + x.id, "aria-label": w("edit") + " " + x.name }), on ? icon("on") : el("span", { style: "width:18px" }));
-}), el("button", { class: "row", id: "add", onclick: () => move({ page: "service", id: "", up: view.page, form: {} }) }, el("span", { class: "fill" }, w("add")), icon("more")));
+}));
 
+const providerHub = () => [
+  el("button",{class:"provider-hub",id:"add",onclick:browseProviders},el("span",{class:"provider-mark","aria-hidden":"true",html:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'}),el("span",{class:"provider-copy"},el("b",{},pw("browse")),el("small",{},pw("matching")((state.provider_presets||[]).filter(p=>!!p[view.side]).length))),icon("more")),
+  el("div",{class:"provider-section"},el("span",{},pw("configured")),el("span",{},String(state.services.length))),
+  state.services.length ? services() : el("p",{class:"provider-inline-empty"},pw("emptyProviders"))
+];
 // --- the advanced settings ---
 
 // What there is, by the names the program has for it. unit: what is shown, per: so many of what the program counts in make one of them. look: a picture beside it that is always so many pixels high. also: what else changes while it is moved. only: it means nothing while this one is off.
@@ -1135,10 +1407,33 @@ const PAGES = {
     const ideas = w("ideas").filter(([, text]) => !p.lines.some((l) => { const [a, b] = text.split("…"); return b === undefined ? l === text : l.startsWith(a) && l.endsWith(b); }) && text.length < n);
     return [
       el("h1", {}, w("prefs")),
+      el("button", { class: "row", id: "workflows", onclick: () => move({ page: "workflows" }) },
+        el("span", {}, w("workflows")), el("span", { class: "note" }, (state.workflows || []).length || ""), icon("more")),
       el("div", { class: "lines" }, p.lines.map(row), n > 0 && el("div", { class: "line" }, el("input", { id: "add", placeholder: w("add"), "aria-label": w("add"), spellcheck: "false", onpaste: (ev) => paste(kept)(ev), onblur: leave, onkeydown: enter }), whole(() => kept, true))),
       n < NEAR && el("p", { class: "count" + (much > p.most ? " no" : "") }, much > p.most ? w("tooMuch")(much, p.most) : w("left")(Math.max(0, n))),
       ideas.length > 0 && el("div", { class: "ideas" }, ideas.map(idea)),
       el("div", { class: "foot", style: "margin-top:14px" }, sure("clear-prefs", "sureP", "clear", () => { state.prefs.lines = []; tell("prefs", { now: [] }); }) || sure("clear-log", "sureL", "clear", () => { p.log = false; tell("forget"); }) || [p.lines.length > 0 && text(w("clearPrefs"), () => move({ sure: "clear-prefs" }), { id: "clear-prefs" }), el("span", { style: "flex:1" }), p.log && text(w("clearLog"), () => move({ sure: "clear-log" }), { id: "clear-log" })]),
+    ];
+  },
+  workflows: () => {
+    const all = state.workflows || [];
+    return [
+      el("h1", {}, w("workflows")),
+      el("p", { class: "note1" }, w("workflowHelp")),
+      el("div", { class: "rows many" }, all.length ? all.map((item, i) =>
+        el("div", {},
+          el("div", { class: "row", id: "workflow-" + i },
+            el("button", { class: "fill", onclick: () => move({ workflowName: view.workflowName === item.name ? "" : item.name }) },
+              el("span", {}, item.name), el("small", { class: "tiny" }, w("workflowSteps")(item.steps))),
+            text(w("forgetOne"), () => move({ sure: "workflow:" + item.name }))
+          ),
+          view.workflowName === item.name && el("div", { class: "group", style: "margin:0 0 12px;padding:10px 14px;background:var(--soft);border-radius:12px;font-size:13px" },
+            (item.items || []).map((step, j) => el("p", { style: "margin:4px 0;overflow-wrap:anywhere" },
+              (j+1) + ". " + (w("workflowActions")[step.kind] || step.kind) + "  " + (step.label || w("workflowInput")))))
+        )) : el("p", { class: "note1" }, w("noWorkflow"))),
+      el("div", { class: "foot" }, sure("clear-workflows", "clearWorkflowsSure", "clear", () => tell("clear-workflows")) ||
+        all.map(item => sure("workflow:" + item.name, "forgetWorkflow", "forgetOne", () => { tell("forget-workflow", { name: item.name }); })).find(Boolean) ||
+        (all.length ? text(w("clearWorkflows"), () => move({ sure: "clear-workflows" })) : [])),
     ];
   },
   pref: () => {
@@ -1178,7 +1473,7 @@ const PAGES = {
         account("work", "api", "API Key", state.acc.api && "···· " + state.acc.api.tail, () => link("work", "api", "model"), () => link("work", "api", "model")),
         account("work", "plan", w("plan"), state.acc.plan?.mail, () => login(false, "model"), () => login(true, "model")),
         speed(tab)),
-      tab === "custom" && (state.services.length ? services() : service()),
+      tab === "custom" && providerHub(),
       // below the list and not in it: it does not move away when there are many
       tab === "custom" && state.services.length > 0 && side === "work" && el("div", { class: "rows" }, speed(tab)),
       typing && keyForm(tab, side === "hear" && state.work === "plan" && !state.hear && w("needKey")),
@@ -1190,10 +1485,11 @@ const PAGES = {
 
   key: () => [el("h1", {}, NAMES[view.who] + " API"), keyForm(view.who)],
 
-  custom: () => [el("h1", {}, w("customApi")), state.services.length ? services() : service()],
+  custom: () => [el("h1", {}, pw("catalog")), providerHub()],
+  catalog: providerCatalog,
 
   // one more of the user's own, or one that is there
-  service: () => [el("h1", { style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none" }, state.services.find((x) => x.id === view.id)?.name || w("addService")), service()],
+  service: () => [el("h1", { style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none" }, state.services.find((x) => x.id === view.id)?.name || pw(view.preset?"addTemplate":"customEndpoint")), service()],
 
   // the browser is open, or it has come back without an account
   login: () => {
@@ -1209,7 +1505,7 @@ const PAGES = {
   },
 };
 
-const BACK = { first: () => "hello", hearing: () => (view.setup ? "hello" : "home"), mic: () => (any() ? "hello" : "first"), talk: () => "mic", ready: () => (state.hear ? "talk" : "hearing"), model: () => "home", prefs: () => "home", pref: () => "prefs", key: () => view.from, custom: () => view.from, service: () => view.up, login: () => view.from };
+const BACK = { first: () => "hello", hearing: () => (view.setup ? "hello" : "home"), mic: () => (any() ? "hello" : "first"), talk: () => "mic", ready: () => (state.hear ? "talk" : "hearing"), model: () => "home", prefs: () => "home", workflows: () => "prefs", pref: () => "prefs", key: () => view.from, custom: () => view.from, catalog: () => view.catalogBack || "model", service: () => view.up, login: () => view.from };
 const SKIP = { first: "mic", mic: "talk", talk: "ready" };
 
 // The first start is over: the ball goes to its place at the top of the screen, and the program takes over from there.
@@ -1260,7 +1556,7 @@ function move(to) {
     keep(view.was, clean(view.text));
   } else if (other) view.at = document.querySelector(".lines")?.scrollTop || 0;
   if (!to.linked && ((from === "login" && view.busy && other) || (view.test === "run" && (other || to.test === null)))) tell("cancel");
-  if (other) view = { ...view, busy: false, wrong: "", sure: "", said: "", key: "", edit: false, form: {}, test: null, names: null, linked: false };
+  if (other) view = { ...view, busy: false, wrong: "", sure: "", said: "", key: "", edit: false, form: {}, test: null, names: null, preset: "", linked: false };
   view.grab = false;
   if (other) view.pick = false;
   if (other) document.getElementById("page").classList.toggle("back", BACK[from]?.() === to.page);
@@ -1294,6 +1590,8 @@ function draw(other) {
   const back = BACK[view.page]?.(), skip = view.setup && SKIP[view.page];
   page.replaceChildren(el("header", {}, back ? el("button", { class: "ico", "aria-label": w("back"), id: "back", onclick: () => move({ page: back }) }, icon("back")) : el("span"), skip && text(w("skip"), () => move({ page: skip }), { id: "skip" })), ...PAGES[view.page]().flat().filter(Boolean));
   page.classList.toggle("advanced", view.page === "advanced");
+  page.classList.toggle("provider-catalog",view.page==="catalog");
+  page.classList.toggle("provider-service",view.page==="service");
   document.querySelectorAll(".tip").forEach(place);
   const [size, y] = BALL[view.page] || [0, 40];
   ball.style.transform = `translateY(${y - 100}px) scale(${(size || 60) / 200})`;
@@ -1306,7 +1604,7 @@ function draw(other) {
     void page.offsetWidth;
     page.classList.add("in");
     // with a service that is there already only the model may be missing
-    const first = view.page === "service" && view.id ? !view.form.model && "c-model" : ["key", "c-url", "long", "next"].find((id) => document.getElementById(id));
+    const first = view.page === "service" && view.id ? !view.form.model && "c-model" : ["provider-search", "key", "c-url", "long", "next"].find((id) => document.getElementById(id));
     if (first) document.getElementById(first).focus({ focusVisible: false });
     const rows = document.querySelector(".lines"), box = document.getElementById("long");
     if (rows) rows.scrollTop = view.at;
@@ -1407,7 +1705,7 @@ const SAYS = {
     // whoever is typing is not disturbed: the page is drawn anew with the next thing they press
     const typing = document.activeElement?.tagName === "INPUT" || view.page === "pref";
     if (view.setup) return typing || draw();
-    if (!any() && !["key", "custom", "login"].includes(view.page)) return move({ page: "first", setup: true });
+    if (!any() && !["key", "custom", "catalog", "service", "login"].includes(view.page)) return move({ page: "first", setup: true });
     typing || draw();
   },
   // m.side: what the account was connected for
@@ -1429,7 +1727,10 @@ const SAYS = {
   },
   // what came of trying the user's own service. bad: the line that is to blame, if it is one of them
   tested(m) {
-    if (view.test === "run") move({ test: { ok: m.ok, text: m.text, bad: m.bad } });
+    if (m.n !== view.probe) return;
+    if (view.test === "run" || (m.save && view.test?.ok)) {
+      move({ test: { ok: m.ok, text: m.text, bad: m.bad } });
+    }
   },
   // how far the test of one side is, see tests. It may have been stopped in the meantime
   time(m) {

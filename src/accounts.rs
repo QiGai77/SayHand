@@ -298,6 +298,7 @@ fn chosen(id: &str, value: &str, cfg: &Config) -> Option<Lines> {
         (SPEED_CUSTOM, "fast" | "normal") => line(&format!("provider.{}", used_as(cfg, Api::Custom)), "speed", value),
         ("pointer", "fast" | "slow") => line("mouse", "speed", value),
         ("lang", "zh" | "en") => line("app", "language", value),
+        ("catalog-layout", "list" | "honeycomb") => line("app", "catalog_layout", value),
         ("mic", _) => line("audio", "microphone", value),
         (EAR, "live") => line("live", "model", GPT_LIVE),
         (EAR, "letters") => line("live", "model", ""),
@@ -443,6 +444,8 @@ impl Accounts {
             "work": if has.has(Side::Work, hand) { hand.name() } else { "" },
             "hear": hears.map_or("", Who::name),
             "services": cfg.services().iter().map(service).collect::<Vec<_>>(),
+            "provider_presets": crate::provider_presets::all(),
+            "catalog_layout": cfg.app.catalog_layout.name(),
             "service": {"work": own(Side::Work, hand == Who::Custom), "hear": own(Side::Hear, hears == Some(Who::Custom))},
             "acc": {"plan": chatgpt::mail().map(|m| json!({"mail": m})), "api": key(OPENAI), "deepseek": key(DEEPSEEK)},
             "lang": cfg.lang().name(),
@@ -450,6 +453,7 @@ impl Accounts {
             "rows": rows,
             "talk": {"mode": if cfg.always() { "open" } else { "key" }, "key": cfg.hotkeys.talk, "name": keys::pretty(&cfg.hotkeys.talk), "mic": mic, "mics": mics},
             "prefs": {"lines": memory::items(&self.preferences()), "most": memory::MOST, "log": Self::memory().is_ok_and(|m| m.any())},
+            "workflows": Self::memory().ok().and_then(|m| m.workflows().list().ok()).unwrap_or_default().iter().map(|w| json!({"name": w.name, "steps": w.steps.len(), "items": w.steps})).collect::<Vec<_>>(),
         })
     }
 
@@ -482,6 +486,15 @@ impl Accounts {
     /// Delete what was done on the days before and today; whoever is at work forgets it, too.
     pub fn clear_history(&self) -> Result<()> {
         Self::memory()?.clear()
+    }
+
+    pub fn clear_workflows(&self) -> Result<()> {
+        Self::memory()?.clear_workflows()
+    }
+
+    pub fn forget_workflow(&self, name: &str) -> Result<()> {
+        Self::memory()?.forget_workflow(name)?;
+        Ok(())
     }
 
     fn write(&self, lines: Lines) -> Result<()> {
@@ -711,6 +724,38 @@ mod tests {
         for (id, value) in [("hear", "plan"), ("work", "x"), ("speed", "\"\nkey = 1"), ("log.dir", "x"), ("lang", "fr"), ("key", "a"), ("key", "ctrl"), ("mode", "")] {
             assert!(chosen(id, value, &new).is_none(), "{id} {value}");
         }
+    }
+
+    #[test]
+    fn catalog_layout_is_saved_and_validated() {
+        let folder = std::env::temp_dir().join(format!("sayhand-catalog-layout-{}", std::process::id()));
+        let a = Accounts(Home(folder.clone()));
+        a.0.prepare().unwrap();
+        assert_eq!(a.state(&[])["catalog_layout"], "list");
+        a.set("catalog-layout", "honeycomb").unwrap();
+        let reopened = Accounts(Home(folder.clone()));
+        assert_eq!(reopened.state(&[])["catalog_layout"], "honeycomb");
+        assert!(reopened.set("catalog-layout", "invalid").is_err());
+        assert_eq!(reopened.state(&[])["catalog_layout"], "honeycomb");
+        reopened.set("catalog-layout", "list").unwrap();
+        assert_eq!(a.state(&[])["catalog_layout"], "list");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn fast_modes_ui_keeps_original_two_choices() {
+        let folder = std::env::temp_dir().join(format!("sayhand-fast-modes-{}", std::process::id()));
+        let a = Accounts(Home(folder.clone()));
+        a.0.prepare().unwrap();
+        let row = |a: &Accounts| a.state(&[])["rows"][1].clone();
+        assert_eq!(row(&a)["options"], json!([["slow","slow"],["fast","fast"]]));
+        assert_eq!(row(&a)["value"], "fast");
+        a.set("pointer", "slow").unwrap();
+        assert_eq!(row(&a)["value"], "slow");
+        a.set("pointer", "fast").unwrap();
+        assert_eq!(row(&a)["value"], "fast");
+        assert!(a.set("pointer", "turbo").is_err());
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

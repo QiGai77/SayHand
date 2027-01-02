@@ -155,6 +155,10 @@ pub fn fixed_part(p: &Prompts, case: Case) -> Value {
     json!({"instructions": p.main(case), "tools": tools(p, case)})
 }
 
+static SCREEN_ENCODING: std::sync::LazyLock<crate::encode_cache::Cache<Frame>> = std::sync::LazyLock::new(Default::default);
+
+pub fn clear_screen_encoding() { SCREEN_ENCODING.clear(); }
+
 pub fn data_url(jpeg: &[u8]) -> String {
     format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(jpeg))
 }
@@ -163,6 +167,7 @@ pub fn data_url(jpeg: &[u8]) -> String {
 #[derive(Default)]
 struct Pictures {
     now: Option<String>,
+    cache_hit: bool,
     back: Vec<(i32, String)>,
     views: Vec<(View, String)>,
     /// What is said about what has been on the screen, each with the picture that follows it.
@@ -301,7 +306,16 @@ impl Reader {
         if line.trim().is_empty() {
             return;
         }
-        let Some(mut action) = Action::from_line(&line) else { return self.unread.push(line.trim().into()) };
+        let (action_line, label) = crate::workflow::click_label(&line);
+        if action_line.is_empty() {
+            // Later steps may depend on the click we could not parse.
+            self.broken = true;
+            self.unread.push(line.trim().into());
+            return;
+        }
+        let Some(mut action) = Action::from_line(action_line) else { return self.unread.push(line.trim().into()) };
+        let target = label.filter(|_| matches!(action, Action::Click { .. } | Action::DoubleClick { .. } | Action::RightClick { .. }))
+            .map(|what| Target { what, words: String::new(), small: false, gone: false });
         // For now nothing is waited for by its name: on a real desktop the words were hardly ever found, and each time it took most of a second.
         // The next picture says what to press, and what was to come after it goes with it.
         if matches!(action, Action::ClickText { .. }) {
@@ -319,7 +333,7 @@ impl Reader {
         if let Some((x, y)) = action.point() {
             on(ModelEv::Aim { x, y });
         }
-        on(ModelEv::Call { action, call: item.into(), target: None });
+        on(ModelEv::Call { action, call: item.into(), target });
     }
 
     fn over(&self) -> bool {
@@ -990,11 +1004,16 @@ impl Vision {
         let parts = self.case.parts.then(|| (shown, views.clone()));
         let see = tokio::task::spawn_blocking(move || {
             let mut see = Pictures { back: back.iter().map(|(id, jpeg)| (*id, data_url(jpeg))).collect(), ..Pictures::default() };
-            let now = match cross {
-                Some(at) => crops::crossed(&frame, at, encoded_in, quality)?,
-                None => frame.jpeg_in(quality, encoded_in)?,
-            };
-            see.now = Some(data_url(&now));
+            let key = crate::encode_cache::Key { size: encoded_in, quality, cross };
+            let (url, hit) = SCREEN_ENCODING.get(&frame, key, || {
+                let jpeg = match cross {
+                    Some(at) => crops::crossed(&frame, at, encoded_in, quality),
+                    None => frame.jpeg_in(quality, encoded_in),
+                }.map_err(|e| format!("{e:#}"))?;
+                Ok(data_url(&jpeg))
+            }).map_err(anyhow::Error::msg)?;
+            see.now = Some(url);
+            see.cache_hit = hit;
             see.views = views.into_iter().map(|v| v.jpeg(&frame, quality).map(|j| (v, data_url(&j)))).collect::<Result<_>>()?;
             let film = film.map(|f| f.pictures(quality)).transpose()?.unwrap_or_default();
             see.film = film.into_iter().map(|(text, jpeg)| (text, jpeg.map(|j| data_url(&j)))).collect();
@@ -1057,7 +1076,7 @@ impl Vision {
                     let (u, worth) = (&r["usage"], token_cost(&self.provider.model, &self.provider.price, paid, &r["usage"]));
                     let usd = if self.auth.plan().is_some() { 0.0 } else { worth };
                     let usage = json!({"in": u["input_tokens"], "cached": u["input_tokens_details"]["cached_tokens"], "written": u["input_tokens_details"]["cache_write_tokens"],
-                        "out": u["output_tokens"], "thought": u["output_tokens_details"]["reasoning_tokens"], "kb": kb, "encoded_ms": encoded, "headers_ms": headers, "server_ms": server});
+                        "out": u["output_tokens"], "thought": u["output_tokens_details"]["reasoning_tokens"], "kb": kb, "encoded_ms": encoded, "encoding_cache_hit": see.cache_hit, "headers_ms": headers, "server_ms": server});
                     if let Some(h) = hold.take() {
                         let mut info = json!({"model": self.provider.model, "tier": tier, "usage": usage});
                         if self.auth.plan().is_some() {
@@ -1248,6 +1267,38 @@ mod tests {
             r.feed(&json!({"type": "response.function_call_arguments.done", "item_id": id, "arguments": args}), &mut on).unwrap();
         }
         out
+    }
+
+    #[test]
+    fn workflow_bad_labelled_click_stops_dependent_input() {
+        for line in ["CLICK 120 | File 300", "double 120|File 300", "right 120｜菜单 300"] {
+            let mut reader = Reader::default();
+            for text in [line, "type private"] {
+                reader.line = text.into();
+                reader.written("line", &mut |_| panic!("unexpected action for {line}"));
+            }
+            assert!(reader.broken);
+        }
+    }
+
+    #[test]
+    fn workflow_gpt_lines_keep_the_original_input_and_semantic_target() {
+        let mut reader = Reader::default();
+        reader.line = "click 250 300 | File menu".into();
+        let mut got = None;
+        reader.written("line", &mut |e| {
+            if let ModelEv::Call { action, target, .. } = e {
+                got = Some((action, target));
+            }
+        });
+        let (action, target) = got.unwrap();
+        assert_eq!(action, Action::Click { x: 250, y: 300 });
+        assert_eq!(target.unwrap().what, "File menu");
+        reader.line = "type hello | world".into();
+        reader.written("line2", &mut |e| if let ModelEv::Call { action, target, .. } = e {
+            assert_eq!(action, Action::Type { text: "hello | world".into() });
+            assert!(target.is_none());
+        });
     }
 
     #[test]

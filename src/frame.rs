@@ -228,16 +228,7 @@ impl Frame {
             return None;
         }
         let (tw, th) = self.tiles();
-        let mut out = vec![0u16; tw * th];
-        let row = self.w as usize * 4;
-        for y in (0..self.h as usize).step_by(2) {
-            let (a, b) = (&self.bgra[y * row..(y + 1) * row], &o.bgra[y * row..(y + 1) * row]);
-            let line = &mut out[y / TILE * tw..(y / TILE + 1) * tw];
-            for (x, (p, q)) in a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0).enumerate().step_by(2) {
-                line[x / TILE] += (differs(p, q) && mask.is_none_or(|m| !m.hides(x, y))) as u16;
-            }
-        }
-        Some(out)
+        Some(crate::frame_diff::counts::<TILE>(&self.bgra, &o.bgra, self.w as usize, self.h as usize, tw, th, mask.map(|m| (m.cells.as_slice(), m.w))))
     }
 
     /// Where within each of these squares samples have changed.
@@ -268,15 +259,8 @@ impl Frame {
             return None;
         }
         let (cw, ch) = ((self.w as usize >> CELL) + 1, (self.h as usize >> CELL) + 1);
-        let (mut out, row) = (vec![0u16; cw * ch], self.w as usize * 4);
-        for y in (0..self.h as usize).step_by(2) {
-            let (a, b) = (&self.bgra[y * row..(y + 1) * row], &o.bgra[y * row..(y + 1) * row]);
-            let line = &mut out[(y >> CELL) * cw..((y >> CELL) + 1) * cw];
-            for (x, (p, q)) in a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0).enumerate().step_by(2) {
-                line[x >> CELL] += (differs(p, q) && mask.is_none_or(|m| !m.hides(x, y))) as u16;
-            }
-        }
-        Some((cw, out))
+        let changed = crate::frame_diff::counts::<{1 << CELL}>(&self.bgra, &o.bgra, self.w as usize, self.h as usize, cw, ch, mask.map(|m| (m.cells.as_slice(), m.w)));
+        Some((cw, changed))
     }
 
     /// The point on the picture of this frame that is uploaded in size `sent`, for a point on the virtual desktop; it may lie outside.
@@ -542,23 +526,7 @@ impl Calm {
 /// Squares that kept changing since `since`, over a while and up to now: motion the step started, or uncovered,
 /// that does not stop (a live wallpaper behind the windows just minimised, a video that began to play).
 fn restless_since(history: &VecDeque<(Instant, Moved)>, since: Instant, now: Instant, tiles: usize) -> Vec<bool> {
-    let mut times: Vec<Vec<Instant>> = vec![vec![]; tiles];
-    for (t, m) in history.iter().filter(|(t, _)| *t >= since) {
-        let Some(m) = m else {
-            // another display: nothing before this is comparable
-            times.iter_mut().for_each(Vec::clear);
-            continue;
-        };
-        for (k, &n) in m.iter().enumerate().take(tiles) {
-            if n > 0 {
-                times[k].push(*t);
-            }
-        }
-    }
-    times
-        .iter()
-        .map(|t| t.len() >= 4 && t[t.len() - 1] - t[0] >= Duration::from_millis(400) && now - t[t.len() - 1] <= Duration::from_millis(250))
-        .collect()
+    crate::frame_diff::restless(history.iter().filter(|(t, _)| *t >= since).map(|(t, m)| (*t, m.as_deref())), now, tiles, 4, false)
 }
 
 impl Inner {
@@ -568,15 +536,7 @@ impl Inner {
         let threshold = f.threshold();
         // seen moving several times over a while, and still moving when the step began
         let recent: Vec<_> = self.history.iter().filter(|(t, _)| *t <= at && at - *t <= Duration::from_millis(800)).collect();
-        let mut restless = vec![false; tw * th];
-        if !recent.iter().any(|(_, m)| m.is_none()) {
-            for (i, r) in restless.iter_mut().enumerate() {
-                let times: Vec<Instant> = recent.iter().filter(|(_, m)| m.as_ref().is_some_and(|m| m.get(i).is_some_and(|&n| n > 0))).map(|(t, _)| *t).collect();
-                *r = times.len() >= 3
-                    && times[times.len() - 1] - times[0] >= Duration::from_millis(400)
-                    && at - times[times.len() - 1] <= Duration::from_millis(250);
-            }
-        }
+        let restless = crate::frame_diff::restless(recent.iter().map(|(t, m)| (*t, m.as_deref())), at, tw * th, 3, true);
         // small things wandering all over the screen (snow on a wallpaper) are the floor, if they kept going;
         // a single burst, such as the start menu that just opened, is not
         let mut c = Calm { restless, threshold, blind: false };
@@ -1266,21 +1226,26 @@ pub mod tests {
             }
             f
         };
+        // Replay a 25 fps trace. Sleeping *after* rendering added the CPU
+        // cost of each frame to the interval, changing the 800 ms baseline
+        // with machine load. Exercise the real settle logic at fixed times.
+        let start = Instant::now() - ms(1100);
+        let at = |i: i32| start + ms(i as u64 * 40);
         for i in 0..20 {
-            st.push(snow(i, false));
-            std::thread::sleep(ms(40));
+            push_at(&st, snow(i, false), at(i));
         }
-        let (t, s) = (Instant::now(), Settle { first: ms(150), quiet: ms(80), max: ms(1000) });
+        let t = at(20) - ms(1);
+        let s = Settle { first: ms(150), quiet: ms(80), max: ms(1000) };
         let before = st.latest().unwrap();
         for i in 20..24 {
-            st.push(snow(i, false));
-            std::thread::sleep(ms(40));
+            push_at(&st, snow(i, false), at(i));
         }
         assert!(!st.differs(&before, &st.latest().unwrap(), t), "only snow");
         assert!(!st.settle(t, s, || false));
-        let t = Instant::now();
-        st.push(snow(30, true));
+        let t = at(24) - ms(1);
+        push_at(&st, snow(30, true), at(24));
         assert!(st.differs(&before, &st.latest().unwrap(), t), "a window opened");
+        assert!(st.settle(t, s, || false), "a window is a real reaction");
     }
 
     #[test]

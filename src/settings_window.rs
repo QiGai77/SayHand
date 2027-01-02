@@ -163,7 +163,16 @@ pub fn show(what: &str) {
         "usage" => chatgpt::USAGE,
         "release" => crate::newest::LATEST,
         "webview2" => "https://developer.microsoft.com/microsoft-edge/webview2/",
-        _ => return,
+        _ => {
+            let (kind, id) = match what.split_once(':') { Some(x) => x, None => return };
+            let url = match kind {
+                "preset-doc" => crate::provider_presets::page(id, false),
+                "preset-key" => crate::provider_presets::page(id, true),
+                _ => None,
+            };
+            let Some(url) = url else { return };
+            url
+        },
     };
     unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(url), None, None, SW_SHOWNORMAL) };
 }
@@ -544,6 +553,12 @@ impl Window {
                 let _ = unsafe { SetForegroundWindow(self.hwnd) };
                 self.focus();
             }
+            "catalog-layout" => {
+                if let Err(e) = self.app.accounts().set("catalog-layout", s("value")) {
+                    complain(&format!("{e:#}"));
+                    self.state();
+                }
+            }
             "set" => {
                 match self.app.accounts().set(s("id"), s("value")) {
                     Ok(()) => {
@@ -604,7 +619,12 @@ impl Window {
             "test" => {
                 self.doing = None;
                 let (Some(side), app, [id, url, key, model]) = (side, self.app.clone(), ["id", "url", "key", "model"].map(|k| s(k).to_string())) else { return };
-                self.doing = Some(self.later(async move { tried(&app, side, &id, &url, &key, &model).await }));
+                let n = m["n"].clone();
+                self.doing = Some(self.later(async move {
+                    let mut reply = tried(&app, side, &id, &url, &key, &model).await;
+                    reply["n"] = n;
+                    reply
+                }));
             }
             "models" => {
                 self.asking = None;
@@ -624,7 +644,12 @@ impl Window {
                         done["id"] = id.into();
                         self.say(&done);
                     }
-                    Err(e) => self.say(&tested(false, &format!("{e:#}"), "")),
+                    Err(e) => {
+                        let mut reply = tested(false, &format!("{e:#}"), "");
+                        reply["n"] = m["n"].clone();
+                        reply["save"] = json!(true);
+                        self.say(&reply);
+                    }
                 }
             }
             // whoever is at work finishes with the one from before
@@ -681,6 +706,18 @@ impl Window {
                 if done.is_err() {
                     self.say(&json!({"say": "unsaved"}));
                 }
+            }
+            "clear-workflows" => {
+                if let Err(e) = self.app.accounts().clear_workflows() {
+                    complain(&format!("{e:#}"));
+                }
+                self.state();
+            }
+            "forget-workflow" => {
+                if let Err(e) = self.app.accounts().forget_workflow(s("name")) {
+                    complain(&format!("{e:#}"));
+                }
+                self.state();
             }
             "forget" => {
                 if let Err(e) = self.app.accounts().clear_history() {

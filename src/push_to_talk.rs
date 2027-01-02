@@ -472,6 +472,7 @@ impl Agent {
         match t {
             Typed::Sofar(s) => self.typing = s,
             Typed::Line(words) => {
+                let Some(words) = self.workflow_words(words) else { return };
                 if self.session.is_none() {
                     // whoever has switched the listening off does not want the microphone because of a typed line
                     let off = self.off;
@@ -495,7 +496,13 @@ impl Agent {
             match t.words {
                 Some(Ok(words)) => {
                     say!("{}：{words}", if t.typed { "输入" } else { "语音" });
-                    self.on_said(&words, t.since, &t.passed);
+                    if t.typed || !self.whole() || !t.passed.is_empty() {
+                        self.on_said(&words, t.since, &t.passed);
+                    } else if let Some(words) = self.workflow_words(words) {
+                        self.on_said(&words, t.since, &t.passed);
+                    } else {
+                        self.task.open = false;
+                    }
                 }
                 Some(Err(why)) => {
                     self.task.open = false;

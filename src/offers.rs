@@ -19,7 +19,7 @@ const PATIENCE: Duration = Duration::from_secs(5);
 const PAGES: usize = 10;
 
 /// Made for something else than working on a screen. `type`: as Together calls them.
-const NO_WORKER: [&str; 11] = ["image", "embedding", "embeddings", "rerank", "moderation", "video", "transcribe", "transcription", "audio", "tts", "speech"];
+const NO_WORKER: [&str; 12] = ["image", "embedding", "embeddings", "rerank", "moderation", "video", "transcribe", "transcription", "audio", "tts", "speech", "decision"];
 /// Words in names that say the same. They only decide about the order.
 const WRITES_DOWN: [&str; 7] = ["transcribe", "transcription", "whisper", "asr", "stt", "paraformer", "sensevoice"];
 const SOUNDS: [&str; 4] = ["speech", "audio", "realtime", "live"];
@@ -142,7 +142,7 @@ fn read(m: &Value) -> Option<Told> {
         id: id.into(),
         // Anthropic, Gemini; all the others
         full: ["display_name", "name"].iter().find_map(|k| m[*k].as_str()).map_or(String::new(), |name| fuller(id, name)),
-        kind: m["type"].as_str().unwrap_or("").to_lowercase(),
+        kind: m["kind"].as_str().filter(|k| NO_WORKER.contains(&k.to_lowercase().as_str())).or_else(|| m["type"].as_str()).unwrap_or("").to_lowercase(),
         // Kimi, Anthropic, Mistral
         sees: has(&goes_in, &["image", "vision"]).or(m["supports_image_in"].as_bool()).or(can["image_input"]["supported"].as_bool()).or(can["vision"].as_bool()),
         hears: has(&goes_in, &["audio"]),

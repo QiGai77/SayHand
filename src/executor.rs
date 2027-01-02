@@ -1205,6 +1205,9 @@ impl Executor {
             self.check(b, None, false)?;
             if matches!(a, Action::Type { .. }) || matches!(a, Action::Hotkey { keys } if !for_windows(keys)) {
                 self.wait_for_keyboard(gen_)?;
+                // Focus might have changed while waiting for the keyboard.
+                // A pinned basis must still match immediately before input.
+                self.check(b, None, false)?;
             }
         }
         started.get_or_insert_with(Instant::now);
@@ -1480,6 +1483,14 @@ mod tests {
     }
 
     fn rig_with_closer(speed: Speed, practice: bool, settle: Settle, short: bool, closer: Option<Closer>) -> Rig {
+        // The existing timing assertions isolate settle/drag behavior using
+        // their original configurable animation durations. The fast default has
+        // its own end-to-end fake-input check below.
+        let paces = Paces { slow: Mouse::default().slow_ms, fast: [55.0, 75.0, 140.0], in_a_row: [40.0, 60.0, 110.0] };
+        rig_with_paces(speed, practice, settle, short, closer, paces)
+    }
+
+    fn rig_with_paces(speed: Speed, practice: bool, settle: Settle, short: bool, closer: Option<Closer>, paces: Paces) -> Rig {
         let ms = Duration::from_millis;
         let (s, store, gen_) = (Arc::new(Shared::default()), Arc::new(FrameStore::default()), Arc::new(AtomicU64::new(1)));
         store.push(flat(800, 600, 200));
@@ -1495,7 +1506,7 @@ mod tests {
             patience: ms(200),
             store: store.clone(),
             speed,
-            paces: (&Mouse::default()).into(),
+            paces,
             letter: 3,
             elsewhere: { let s = s.clone(); Box::new(move || s.elsewhere.load(Ordering::Relaxed)) },
             half: false,
@@ -2892,9 +2903,49 @@ mod tests {
     }
 
     #[test]
+    fn fast_visual_travel_is_shorter_and_exact() {
+        let m = Mouse::default();
+        let from = (10, 10);
+        let to = (1010, 10);
+        let (old, d_old) = path(from, to, [55.0, 75.0, 140.0]);
+        let (fast, d_fast) = path(from, to, m.fast_ms);
+        let (row, d_row) = path(from, to, m.in_a_row_ms);
+        assert_eq!(old.last(), Some(&to));
+        assert_eq!(fast.last(), Some(&to));
+        assert_eq!(row.last(), Some(&to));
+        assert_eq!(d_old, Duration::from_millis(130));
+        assert_eq!(d_fast, Duration::from_millis(20));
+        assert_eq!(d_row, Duration::from_millis(15));
+        assert!(d_row < d_fast && d_fast < d_old);
+        assert_eq!(m.slow_ms, [380.0, 800.0, 1300.0]);
+        for pace in [m.fast_ms, m.in_a_row_ms] {
+            assert!(path(from, from, pace).0.is_empty());
+            for end in [(1010, 10), (-1990, 1010), (8000, -1000)] {
+                let (points, d) = path(from, end, pace);
+                assert_eq!(points.last(), Some(&end));
+                assert!(d <= Duration::from_secs_f64(pace[2] / 1000.0));
+                assert!(points.iter().all(|&(x,y)| x >= from.0.min(end.0) && x <= from.0.max(end.0)
+                    && y >= from.1.min(end.1) && y <= from.1.max(end.1)), "no overshoot");
+            }
+        }
+    }
+
+    #[test]
+    fn fast_default_still_clicks_exactly_and_rejects_stale_focus() {
+        let ms = Duration::from_millis;
+        let mut r = rig_with_paces(Speed::Fast, false, Settle { first: ms(30), quiet: ms(20), max: ms(100) }, false, None, (&Mouse::default()).into());
+        assert_eq!(r.go(Action::Click { x: 400, y: 300 }), Kind::Done { changed: false });
+        assert_eq!(r.events(), ["to 400,300", "Left down", "Left up", "to 30,40"]);
+        r.basis.foreground = 41;
+        r.s.fg.store(42, Ordering::Relaxed);
+        assert_eq!(r.go(Action::Type { text: "12".into() }), Kind::Stale(OTHER_WINDOW));
+        assert!(r.events().is_empty(), "no text reaches the other window");
+    }
+
+    #[test]
     fn path_is_smooth_and_exact() {
         let m = Mouse::default();
-        for (pace, max) in [(m.slow_ms, 1300), (m.fast_ms, 520), (m.in_a_row_ms, 320)] {
+        for (pace, max) in [(m.slow_ms, 1300), ([55.0, 75.0, 140.0], 520), ([40.0, 60.0, 110.0], 320)] {
             let (p, d) = path((10, 10), (1800, 900), pace);
             assert_eq!(*p.last().unwrap(), (1800, 900));
             assert!(d <= Duration::from_millis(max));

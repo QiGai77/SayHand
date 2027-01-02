@@ -93,6 +93,8 @@ pub struct Case {
     pub open_task: bool,
     /// The user's preferences are kept.
     pub memory: bool,
+    /// Real operation can be explicitly saved as semantic workflow memory.
+    pub workflow: bool,
     /// What was done is kept for some days, and can be looked up.
     pub records: bool,
     /// The user reads English and not Chinese.
@@ -255,7 +257,11 @@ impl Prompts {
 
     pub fn main(&self, c: Case) -> String {
         let open = c.open_task && !c.whole;
-        pick(&self.main, &[(SMALL, c.small), (TWICE, c.twice), (PRECISE, c.precise), (WORDS, c.words), (NO_WORDS, !c.words), (ASK_FIRST, c.ask_first), (NOT_ADMIN, !c.elevated), (STREAMED, !c.whole), (WHOLE, c.whole), (AHEAD, c.whole && c.ahead), (FILM, c.film), (OPEN_TASK, open), (NO_OPEN_TASK, !open), (MEMORY, c.memory), (CHINESE, !c.english), (ENGLISH, c.english), (WIPE_ALONG, c.wipe_step), (LINES, c.lines), (ASK_ONCE, c.lines && c.ask_first)])
+        let mut text = pick(&self.main, &[(SMALL, c.small), (TWICE, c.twice), (PRECISE, c.precise), (WORDS, c.words), (NO_WORDS, !c.words), (ASK_FIRST, c.ask_first), (NOT_ADMIN, !c.elevated), (STREAMED, !c.whole), (WHOLE, c.whole), (AHEAD, c.whole && c.ahead), (FILM, c.film), (OPEN_TASK, open), (NO_OPEN_TASK, !open), (MEMORY, c.memory), (CHINESE, !c.english), (ENGLISH, c.english), (WIPE_ALONG, c.wipe_step), (LINES, c.lines), (ASK_ONCE, c.lines && c.ask_first)]);
+        if c.workflow && c.lines {
+            text += "\nFor the user's optional local workflow memory, add a short, generic semantic target to each numeric click line, e.g. click 120 300 | File menu (also double and right). The two coordinates retain their original meaning; append no private text, file names, account data, or secrets. Leave the suffix off if the target cannot be named safely. No extra requests or steps are needed.\n";
+        }
+        text
     }
 
     /// What the model reads about one of its functions, or about a field of one.
@@ -422,7 +428,7 @@ pub fn write_text(path: &Path, text: &str) -> Result<()> {
 mod tests {
     use super::*;
 
-    const ALL: Case = Case { screens: true, small: true, parts: false, twice: false, precise: false, words: false, ask_first: true, elevated: false, whole: false, ahead: false, film: false, open_task: false, memory: true, records: true, english: false, short_wait: false, wipe_step: true, lines: false };
+    const ALL: Case = Case { screens: true, small: true, parts: false, twice: false, precise: false, words: false, ask_first: true, elevated: false, whole: false, ahead: false, film: false, open_task: false, memory: true, workflow: false, records: true, english: false, short_wait: false, wipe_step: true, lines: false };
 
     fn folder(name: &str) -> Home {
         let dir = std::env::temp_dir().join(format!("sayhand-{name}-{}", std::process::id()));

@@ -1,0 +1,79 @@
+name: Workflow memory and speed regression
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "assets/settings.html"
+      - "defaults/operation-profiles/**"
+      - "defaults/provider-presets.json"
+      - "tools/test_provider_catalog.cjs"
+      - "defaults/settings.toml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "build.rs"
+      - ".github/workflows/workflow-memory.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: workflow-memory-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Stable Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Native Windows compile and resource check
+        run: cargo +stable check --locked --all-targets
+      - name: Workflow memory, GPT labels and full agent routing
+        run: cargo +stable test --locked --bin sayhand workflow
+      - name: Confirmation parser and queued input
+        run: cargo +stable test --locked --bin sayhand a_question_comes_with_what_to_do_after_a_yes
+      - name: Exact-frame encoding cache
+        run: cargo +stable test --locked --bin sayhand encode_cache
+      - name: Exact sampled frame-difference parity
+        run: cargo +stable test --locked --bin sayhand frame_diff::tests
+      - name: Screen motion, drift and settle regression
+        run: cargo +stable test --locked --bin sayhand frame::tests
+      - name: Existing Fast animation and native input safety
+        run: cargo +stable test --locked --bin sayhand fast_visual_travel
+      - name: Fast exact input and focus regression
+        run: cargo +stable test --locked --bin sayhand fast_default_still_clicks
+      - name: Default speed migration and preservation of explicit settings
+        run: cargo +stable test --locked --bin sayhand an_update_makes_it_quicker
+      - name: Settings speed compatibility
+        run: cargo +stable test --locked --bin sayhand the_names_of_the_three_speeds_are_still_understood
+      - name: Built-in operation playbook routing and wire integration
+        run: cargo +stable test --locked --bin sayhand operation_profiles
+      - name: Original two pointer settings
+        run: cargo +stable test --locked --bin sayhand fast_modes_ui
+      - name: Provider catalog layout preference persistence
+        run: cargo +stable test --locked --bin sayhand catalog_layout_is_saved_and_validated
+      - name: Provider templates and wire security
+        run: cargo +stable test --locked --bin sayhand provider_presets
+      - name: Live model list protocol fixture tests
+        run: cargo +stable test --locked --bin sayhand offers::tests
+      - name: Magpie compatible gateway probe with routing group ID
+        run: cargo +stable test --locked --bin sayhand magpie_local_group_runs_the_real_chat_probe_without_a_key
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install UI test driver outside the project
+        run: npm install --prefix "${{ runner.temp }}/sayhand-ui" --no-save --ignore-scripts playwright
+      - name: Render the settings provider catalog in an isolated browser
+        shell: pwsh
+        run: |
+          $env:NODE_PATH = "${{ runner.temp }}/sayhand-ui/node_modules"
+          $env:SAYHAND_UI_TEST_OUT = "${{ runner.temp }}/sayhand-ui-evidence"
+          node tools/test_provider_catalog.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: provider-settings-fixture
+          path: ${{ runner.temp }}/sayhand-ui-evidence/*.png
+          if-no-files-found: ignore

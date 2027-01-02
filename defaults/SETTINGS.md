@@ -62,6 +62,8 @@ Custom instructions are in `preferences.txt`, which can be changed with any text
 
 ### [model]
 
+- `operation_profiles` (true): enable compact built-in Windows and specialist Blender/KiCad playbooks, selected locally from the foreground program or the user's requested app. False disables them; existing confirmations and input checks remain.
+
 - `provider` (`"openai"`): which model works. `openai`, `deepseek`, or the name of a custom `[provider.<name>]`.
 - `session` (true): keep one conversation going. false: every request explains everything anew, slower and more expensive.
 - `look_back_s` (0): how many seconds back the model can see what was on the screen, 10 to 60. Kept in memory only. 0 keeps nothing, and the model does not know of it. Also under "Advanced" in the settings window.
@@ -140,8 +142,8 @@ When it starts to act. "Just talk" means: only with `[hear] always = true`.
 ### [mouse]
 
 - `speed` (`"fast"`): how fast the pointer moves, `fast` or `slow`.
-- `fast_ms` (`[55, 75, 140]`): how long the pointer takes on its way with `fast`. Three numbers in milliseconds: for any way, more for each 1000 pixels, and at most; each 0 to 5000, and the third not below the first. Higher is slower; very low looks like a jump that the eye cannot follow. It never clicks before it is there, so this does not change how exact it is.
-- `in_a_row_ms` (`[40, 60, 110]`): the same, from the second step of an answer on.
+- `fast_ms` (`[8, 12, 28]`): how long the pointer takes on its way with `fast`. Three numbers in milliseconds: for any way, more for each 1000 pixels, and at most; each 0 to 5000, and the third not below the first. Higher is slower; very low looks like a jump that the eye cannot follow. It never clicks before it is there, so this does not change how exact it is.
+- `in_a_row_ms` (`[6, 9, 24]`): the same, from the second step of an answer on.
 - `slow_ms` (`[380, 800, 1300]`): the same with `slow`.
 - `size` (18): height of the pointer in pixels at 100% display scaling, 12 to 64.
 - `look` (`"neon"`): how the pointer looks. `neon`: bright, in a color of its own, with light around it, a comet tail while it moves and a ring of light where it clicks. `classic`: dark with a light edge, as up to v0.4.0.

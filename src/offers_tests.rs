@@ -141,3 +141,29 @@ fn where_the_list_is() {
     assert_eq!(of("https://generativelanguage.googleapis.com/v1beta/openai/"), ["https://generativelanguage.googleapis.com/v1beta/openai/models"]);
     assert_eq!(of("not an address at all"), Vec::<String>::new());
 }
+
+#[tokio::test]
+async fn magpie_local_catalog_preserves_routing_group_ids() {
+    // Magpie's documented GET /v1/models includes user-defined routing IDs.
+    // A local gateway may accept no key; an optional app tag is a bearer value.
+    let (url, got) = service(|a: &Asked| {
+        if a.path == "/v1/models" {
+            ok(json!({"object":"list","data":[
+                {"id":"group/fast","display_name":"Fast route","owned_by":"group","object":"model"},
+                {"id":"openai/gpt-vision","display_name":"Vision","owned_by":"openai","modalities":{"input":["text","image"],"output":["text"]}},
+                {"id":"local/text-only","modalities":{"input":["text"],"output":["text"]}},
+                {"id":"provider/image-gen","kind":"image","object":"model"}
+            ]}))
+        } else { no() }
+    }).await;
+    let http = crate::vision::client().unwrap();
+    let endpoint = format!("{url}/v1/chat/completions");
+    assert_eq!(ids(for_work(&http, &endpoint, None).await), ["group/fast","openai/gpt-vision"]);
+    let tag=Auth::Key(Key::fake("magpie-sayhand"));
+    assert_eq!(ids(for_work(&http, &endpoint, Some(&tag)).await), ["group/fast","openai/gpt-vision"]);
+    let seen=got.lock().unwrap();
+    assert_eq!(seen.len(),2);
+    assert!(seen.iter().all(|a|a.path=="/v1/models"));
+    assert!(!seen[0].head.contains("authorization:"));
+    assert!(seen[1].head.contains("authorization: bearer magpie-sayhand"));
+}

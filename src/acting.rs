@@ -96,8 +96,15 @@ impl Agent {
         a.basis = match q.action.point() {
             // what is meant is new since the picture the model saw
             None if matches!(q.action, Action::ClickText { .. }) => Basis { foreground: ANY_WINDOW, insist: a.insist, ..a.seen.clone() },
-            // the keyboard goes to whatever has the focus by now
-            None => Basis { frame, foreground: ANY_WINDOW, marks, insist: a.insist, under: a.front },
+            // Engineer's numeric/shortcut batches must not cross an unverified
+            // foreground window. Normal Windows navigation keeps its original
+            // behavior; Release always remains available.
+            None => {
+                let foreground = if matches!(q.action, Action::Type { .. } | Action::Hotkey { .. } | Action::Hold { .. }) {
+                    a.engineering_focus.unwrap_or(ANY_WINDOW)
+                } else { ANY_WINDOW };
+                Basis { frame, foreground, marks, insist: a.insist, under: a.front }
+            },
             // pressing it may well have changed it, but must not have put another window there
             Some(p) if a.pressed.iter().any(|&o| close_by(o, p)) => Basis { frame, foreground: a.front, marks: a.seen.marks, insist: a.insist, under: a.front },
             // the target has to look as it did on the picture, whichever window is in front

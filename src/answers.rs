@@ -332,7 +332,7 @@ impl Agent {
                     f.won = true;
                     // as long as nothing has been said or marked that it did not know about
                     let known = self.task.heard.get(f.known.heard..).is_some_and(|n| !n.contains(char::is_alphanumeric)) && f.basis.marks == self.ink.watch.rev();
-                    let asked = Some(consent::Asked { t0: f.t0, task: self.task.id, heard: words, steps: 0, basis: f.basis.clone(), size }).filter(|_| known);
+                    let asked = Some(consent::Asked { t0: f.t0, profile: f.known.profile, task: self.task.id, heard: words, steps: 0, basis: f.basis.clone(), size }).filter(|_| known);
                     self.led_to(id, words, looks);
                     self.voids_the_others(id, false);
                     // its end is not waited for, and who is asked something has been talking to us
@@ -543,6 +543,7 @@ impl Agent {
         let Some(f) = self.flights.get_mut(&id).filter(|f| !f.used) else { return false };
         f.won = true;
         let (basis, ms, heard, agreed) = (f.basis.clone(), f.t0.elapsed().as_millis() as u64, f.known.heard, f.why == Reason::Agreed);
+        let engineering_focus = f.known.profile.and_then(|p| p.pinned_window(basis.foreground));
         let left: Vec<_> = self.flights.iter().filter(|&(&k, _)| k != id).map(|(k, f)| f.so_far(*k, &self.log)).collect();
         if !left.is_empty() {
             self.log.ev("won", json!({"id": id, "ms": ms, "left": left}));
@@ -553,7 +554,7 @@ impl Agent {
         let generation = self.generation.load(Ordering::Relaxed);
         self.dirty = false;
         let (seen, front) = (basis.clone(), basis.foreground);
-        self.acting = Some(Acting { flight: id, generation, basis, running: None, seen, heard, agreed, front, queue: VecDeque::new(), closed: false, idle: None, pressed: vec![], insist: false, wiped: vec![] });
+        self.acting = Some(Acting { flight: id, generation, basis, running: None, seen, heard, agreed, front, engineering_focus, queue: VecDeque::new(), closed: false, idle: None, pressed: vec![], insist: false, wiped: vec![] });
         true
     }
 
