@@ -412,6 +412,7 @@ struct Task {
     id: u64,
     /// The user explicitly selected this local workflow for this task.
     workflow: Option<String>,
+    parallel: crate::parallel_choice::Mode,
     heard: String,
     steps: Vec<Step>,
     /// Last speech or finished step.
@@ -528,6 +529,7 @@ impl Task {
         Self {
             id,
             workflow: None,
+            parallel: Default::default(),
             heard: String::new(),
             steps: vec![],
             touched: now,
@@ -1021,6 +1023,7 @@ fn shape(pen: Pen, p: &[P], scale: f32) -> Option<Shape> {
 }
 
 struct Confirm {
+    parallel: bool,
     what: String,
     step: usize,
     since: Instant,
@@ -2036,6 +2039,25 @@ impl Agent {
         self.cfg.live.pause() + SECOND_LOOK * self.task.silence_looks as u32
     }
 
+    pub(super) fn request_limit(&self) -> usize { self.task.parallel.requests(self.cfg.model.max_parallel) }
+
+    /// Only a new, complete request may be interrupted for this local choice.
+    pub(super) fn offer_parallel(&mut self, words: &str, interactive: bool) -> bool {
+        use crate::parallel_choice::{Mode,Offer};
+        if !interactive || self.practice || self.opts.sim.is_some() || self.task.parallel!=Mode::Default
+            || self.confirm.is_some() || self.acting.is_some() || !self.flights.is_empty() {return false;}
+        match crate::parallel_choice::offer(words) {
+            Offer::No=>false,
+            Offer::Serial=>{self.task.parallel=Mode::Serial;false}
+            Offer::Ask=>{
+                let what=ui::t("复杂任务，是否启用并行协作？最多4路独立目标核验，可能增加模型用量。确认=并行准备；不要=串行继续。实际键鼠始终由一个执行器按顺序操作。", "Complex task: enable parallel preparation? Up to four independent target checks can use extra model requests. Yes = parallel preparation; no = proceed serially. Desktop input is always serialized.");
+                self.start_confirm(0,String::new(),what.into(),None);
+                if let Some(c)=&mut self.confirm {c.parallel=true;}
+                true
+            }
+        }
+    }
+
     fn ask(&mut self, why: Reason) {
         // new words do not wait for the end of a long row of steps
         let between = self.may_ask_between(why);
@@ -2056,8 +2078,8 @@ impl Agent {
             return;
         }
         self.held = None;
-        self.let_hang(self.first_patience());
-        let most = self.cfg.model.max_parallel;
+        if self.task.parallel != crate::parallel_choice::Mode::Serial { self.let_hang(self.first_patience()); }
+        let most = self.request_limit();
         // whoever has the steps being done has been answered
         if self.acting.is_some() && !between || self.flights.values().filter(|f| !f.hedged && !(between && f.used)).count() >= most && !self.give_way(why) {
             self.dirty = true;
@@ -2066,6 +2088,10 @@ impl Agent {
         let Some(frame) = self.picture() else {
             return if self.whole() || self.open_mic() { self.put_off(why) } else { say!("尚无画面") };
         };
+        if !looks && !self.task.open && self.task.steps.is_empty() && self.flights.is_empty() {
+            let words=self.task.heard.clone();
+            if self.offer_parallel(&words, ui::has_front()) { return; }
+        }
         self.put_off = None;
         self.look_up_what_is_kept();
         let mut conn = self.line().and_then(|l| {
@@ -2197,7 +2223,12 @@ impl Agent {
             // nothing goes on from an answer, so nothing else would ever end it
             self.filmed = None;
         }
-        let ask = Ask { frame, cross, back, text, views, film, size, scale, link };
+        if !looks && self.task.parallel != crate::parallel_choice::Mode::Default {
+            text += if self.task.parallel == crate::parallel_choice::Mode::Parallel {
+                "\nUser enabled parallel preparation: nominate independent visible targets in a single answer when useful. Their checks can overlap. Physical desktop input remains ordered and serialized; never assume dependent actions are independent or bypass confirmation."
+            } else { "\nUser selected serial preparation. Keep actions ordered and inspect one target at a time." };
+        }
+        let ask = Ask { frame, cross, back, text, views, film, size, scale, link, check_workers: self.task.parallel.checks() };
         self.launch(id, why, ask, hold, basis, known);
         if between {
             self.asked_between(id);
@@ -2325,7 +2356,7 @@ impl Agent {
         let paused = self.paused.is_some() && !self.open();
         let busy = self.acting.is_some() || self.look.is_some_and(|l| !self.can_wait(l.1)) || self.held.is_some() || paused || self.confirm.is_some();
         let asked = self.flights.values().filter(|f| f.got || !self.can_wait(f.why));
-        if busy || self.settled() || self.task.trouble > 4 || asked.count() >= self.cfg.model.max_parallel || self.picture().is_none() {
+        if busy || self.settled() || self.task.trouble > 4 || asked.count() >= self.request_limit() || self.picture().is_none() {
             return;
         }
         self.task.engaged = true;

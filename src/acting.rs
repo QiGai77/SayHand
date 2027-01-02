@@ -31,7 +31,7 @@ impl Agent {
                 self.log.ev("ignored", json!({"id": a.flight, "action": name}));
                 a.closed = true;
             } else {
-                let indicator = if action.presses() && !matches!(action, Action::Drag { .. }) {
+                let indicator = if self.task.parallel!=crate::parallel_choice::Mode::Serial && action.presses() && !matches!(action, Action::Drag { .. }) {
                     action.point().map(|point| {
                         self.worker_sequence += 1;
                         let key = WorkKey { flight: a.flight, sequence: self.worker_sequence, stage: WorkStage::Queued };

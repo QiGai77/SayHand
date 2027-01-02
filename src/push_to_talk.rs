@@ -575,6 +575,7 @@ impl Agent {
         self.log.ev("said", json!({"text": self.log.private(words)}));
         self.task.open = false;
         // written down in another way after a failure, it may not be the same any more; then all of it is told
+        let fresh_task = self.task.heard.is_empty() || self.task.finished.is_some();
         let new = rest(words, passed);
         let (first, new) = (passed.is_empty() || new.is_none(), new.unwrap_or(words));
         // a question that came up while the user was talking about something else is not answered by it
@@ -598,6 +599,10 @@ impl Agent {
             self.answer(false, "not confirmed: the user was saying something else when the question came up");
         }
         self.go_on_again();
+        if fresh_task && !answers && !unseen {
+            self.task.parallel=Default::default();
+            if self.offer_parallel(words, ui::has_front()) {return;}
+        }
         self.ask(Reason::Speech);
     }
 
