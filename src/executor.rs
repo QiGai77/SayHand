@@ -1306,20 +1306,62 @@ impl Executor {
         typed > 0 && rest.len() as u64 * gap <= LAST_LETTERS && !rest.contains(&'\n') && !rest.contains(&'\r') && self.next.is_by_words(self.generation.load(Ordering::Relaxed))
     }
 
+    /// Blender's modal G/R/S commands consume key events rather than VK_PACKET
+    /// Unicode text. Only a complete, bounded decimal literal in verified Blender
+    /// uses this path; filenames, searches, units and arbitrary text stay Unicode.
+    fn blender_decimal(text: &str) -> bool {
+        if text.len() > 32 || text.is_empty() { return false; }
+        let magnitude = text.strip_prefix(['-', '+']).unwrap_or(text);
+        let mut dots = 0;
+        let mut digits = 0;
+        for c in magnitude.bytes() {
+            match c {
+                b'0'..=b'9' => digits += 1,
+                b'.' => dots += 1,
+                _ => return false,
+            }
+        }
+        digits > 0 && dots <= 1
+    }
+
+    fn blender_digit(&mut self, c: char) -> bool {
+        let vk = match c {
+            '0'..='9' => c as u16,
+            '.' => 0xBE,
+            '-' => 0xBD,
+            '+' => 0x6B, // keypad add, no synthetic modifier to conflict with the user
+            _ => return false,
+        };
+        let down = self.body.key(vk, true);
+        // Allow the application to process distinct native down/up events.
+        nap(8);
+        let up = self.body.key(vk, false);
+        down && up
+    }
+
     fn type_text(&mut self, gen_: u64, text: &str) -> Result<(), Kind> {
-        let gap = if self.search { self.letter.max(12) } else { self.letter };
+        let front = self.body.foreground();
+        let native_decimal = !self.search && Self::blender_decimal(text)
+            && self.body.blender_foreground(front);
+        let gap = if self.search || native_decimal { self.letter.max(12) } else { self.letter };
         let all: Vec<char> = text.replace("\r\n", "\n").chars().collect();
         let total = all.len();
         let mut drawn = Instant::now();
         let mut shown = false;
         let r = (|| {
             for (i, &c) in all.iter().enumerate() {
-                if self.live(gen_).is_err() && !self.types_on(&all[i..], i, gap) {
+                if native_decimal && (self.body.foreground() != front || self.body.modifiers_held()
+                    || self.lease.just_used(AFTER_A_TOUCH, AFTER_A_KEY)) {
+                    self.half = i > 0;
+                    return Err(Kind::Stale(LOOK_AGAIN));
+                }
+                if self.live(gen_).is_err() && (native_decimal || !self.types_on(&all[i..], i, gap)) {
                     self.half = i > 0;
                     return Err(Kind::Aborted { typed: i });
                 }
                 self.last_press = Instant::now();
                 let ok = match c {
+                    c if native_decimal => self.blender_digit(c),
                     '\n' | '\r' => self.body.key(ENTER, true) && self.body.key(ENTER, false),
                     '\t' => self.body.key(TAB, true) && self.body.key(TAB, false),
                     c => c.encode_utf16(&mut [0; 2]).iter().all(|&u| self.body.unicode(u)),
@@ -1350,6 +1392,7 @@ mod tests {
     struct Shared {
         events: Mutex<Vec<String>>,
         fg: AtomicU64,
+        blender: AtomicBool,
         refuse: AtomicBool,
         start: AtomicBool,
         /// Only the desktop or the taskbar is in front.
@@ -1407,6 +1450,9 @@ mod tests {
         }
         fn foreground(&self) -> u64 {
             self.s.fg.load(Ordering::Relaxed)
+        }
+        fn blender_foreground(&self, expected: u64) -> bool {
+            self.foreground() == expected && self.s.blender.load(Ordering::Relaxed)
         }
         fn start_menu_open(&self) -> bool {
             self.s.start.load(Ordering::Relaxed)
@@ -2604,6 +2650,30 @@ mod tests {
         r.s.refuse.store(true, Ordering::Relaxed);
         assert!(matches!(r.go(Action::Hotkey { keys: "ctrl+s".into() }), Kind::Failed(_)));
         assert_eq!(r.events().last().unwrap(), "key 0x11 false", "nothing stays pressed after a refusal");
+    }
+
+    #[test]
+    fn blender_decimal_native_not_unicode() {
+        let r = rig(Speed::Fast);
+        r.s.blender.store(true, Ordering::Relaxed);
+        r.go(Action::Type { text: "-0.04".into() });
+        assert_eq!(r.events(), [
+            "key 0xbd true", "key 0xbd false",
+            "key 0x30 true", "key 0x30 false",
+            "key 0xbe true", "key 0xbe false",
+            "key 0x30 true", "key 0x30 false",
+            "key 0x34 true", "key 0x34 false",
+        ]);
+        r.go(Action::Type { text: "+1".into() });
+        assert_eq!(r.events(), ["key 0x6b true", "key 0x6b false", "key 0x31 true", "key 0x31 false"]);
+        r.go(Action::Type { text: "1.2mm".into() });
+        assert_eq!(r.events(), ["u31", "u2e", "u32", "u6d", "u6d"]);
+        r.s.blender.store(false, Ordering::Relaxed);
+        r.go(Action::Type { text: "0.04".into() });
+        assert_eq!(r.events(), ["u30", "u2e", "u30", "u34"]);
+        for text in ["", ".", "-", "1.2.3", "1e3", "1\n2", "123456789012345678901234567890123"] {
+            assert!(!Executor::blender_decimal(text), "{text:?}");
+        }
     }
 
     #[test]

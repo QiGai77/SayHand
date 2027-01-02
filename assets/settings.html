@@ -1482,7 +1482,7 @@ const PAGES = {
       state.skills_master===false&&el("div",{},el("p",{class:"skill-error"},benchWords("操作指南总开关已关闭。开启后技能才会参与任务。","Operation guides are off globally. Enable them to use skills.")),el("button",{class:"pill",id:"skills-master",onclick:()=>tell("set",{id:"skills-master",value:"on"})},benchWords("开启技能","Enable skills"))),
       el("button",{id:"skill-new",class:"go skill-add",onclick:newSkill},benchWords("新增技能","Add skill")),
       el("div",{class:"rows many"},all.length?all.map(skill=>el("div",{class:"skill-row"},el("button",{class:"skill-info",id:"skill-open-"+skill.id,onclick:()=>show(skill)},el("b",{},skill.name),el("small",{},type(skill)," · ",skill.scope==="all"?benchWords("通用","General"):skill.scope," · ",skill.entries,benchWords(" 条"," entries"))),
-        el("button",{class:"skill-switch",id:"skill-toggle-"+skill.id,"aria-pressed":String(skill.enabled),onclick:()=>tell("skill-enable",{id:skill.id,enabled:!skill.enabled})},skill.enabled?benchWords("启用","On"):benchWords("关闭","Off")))):el("p",{class:"note1"},benchWords("暂无技能","No skills"))),view.skillError&&el("p",{class:"skill-error"},view.skillError)];
+        el("button",{class:"skill-switch",id:"skill-toggle-"+skill.id,"aria-pressed":String(skill.enabled),onclick:()=>tell("skill-enable",{id:skill.id,enabled:!skill.enabled})},skill.enabled?benchWords("已启用","Enabled"):benchWords("已停用","Disabled")))):el("p",{class:"note1"},benchWords("暂无技能","No skills"))),view.skillError&&el("p",{class:"skill-error"},view.skillError)];
   },
   "skill-detail": () => {
     const s=(state.skills||[]).find(v=>v.id===view.skillId);

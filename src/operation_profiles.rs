@@ -19,7 +19,7 @@ pub enum Selection {
 }
 
 const WINDOWS: &str = include_str!("../defaults/operation-profiles/windows.md");
-const BLENDER: &str = "Verify Object Mode and Edit Mode, viewport focus, selection, units and exact dimensions. Check non-manifold geometry when required. The optional Blender modeling skill supplies its shortcut list.";
+const BLENDER: &str = "Verify Object Mode and Edit Mode, viewport focus (Blender shortcuts depend on the actual mouse area), selection, units and exact dimensions. For modal transforms use separate hotkeys, e.g. S, X, type a plain decimal 0.04, Enter; verified Blender receives native numeric keys, not Unicode paste. Use signed decimal literals without units or expressions. Example: default 2 m cube to 80 mm X needs a scale factor of 0.04, not 80. Inspect the N panel Dimensions after the first axis and each complete geometry stage before dependent edits; input delivery or no screen change is not proof of success. On mismatch cancel the modal operation if still active, inspect focus/mode/units, then retry once using a visible numeric field. Never repeat a failed sequence blindly or claim an administrator problem without explicit permission-denied feedback. Check non-manifold geometry when required. The optional Blender modeling skill supplies its shortcut list.";
 const KICAD: &str = include_str!("../defaults/operation-profiles/kicad.md");
 const SCHEMATIC: &str = include_str!("../defaults/operation-profiles/schematic.md");
 const PCB: &str = include_str!("../defaults/operation-profiles/pcb.md");

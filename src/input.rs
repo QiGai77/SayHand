@@ -31,6 +31,8 @@ pub trait InputSink: Send {
     fn wheel(&mut self, delta: i32) -> bool;
     /// Identity of the window that would receive keys now.
     fn foreground(&self) -> u64;
+    /// True only for a verified local Blender foreground window.
+    fn blender_foreground(&self, _expected: u64) -> bool { false }
     /// Screen position of the focused caret (when exposed by Windows).
     fn typing_position(&self) -> (i32, i32) { self.cursor() }
     /// Let go of everything still held down, except these.
@@ -316,6 +318,10 @@ impl InputSink for RealInput {
 
     fn foreground(&self) -> u64 {
         real_foreground()
+    }
+
+    fn blender_foreground(&self, expected: u64) -> bool {
+        real_app_stem(expected).as_deref() == Some("blender")
     }
 
     fn out_of_reach(&self) -> bool {
