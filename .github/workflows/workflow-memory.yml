@@ -31,6 +31,11 @@ jobs:
         run: rustup toolchain install stable --profile minimal
       - name: Native Windows compile and resource check
         run: cargo +stable check --locked --all-targets
+      - name: Task-scoped parallel choice and worker concurrency
+        run: |
+          cargo +stable test --locked --bin sayhand parallel_choice
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable test --locked --bin sayhand work_pool::tests
       - name: Real task benchmark instrumentation and normal agent routing
         run: cargo +stable test --locked --bin sayhand operation_benchmark
       - name: Physical mouse priority and exact return on movement

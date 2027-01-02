@@ -4085,3 +4085,29 @@ async fn operation_benchmark_runs_the_normal_agent_and_records_steps() {
     assert!(run["total_ms"].is_u64());
     assert!(run["metrics"]["first_response_ms"].is_u64());
 }
+
+#[tokio::test]
+async fn parallel_choice_accept_or_decline_continues_the_same_task_with_the_real_request_limit() {
+    use crate::parallel_choice::Mode;
+    for (yes,mode,limit) in [(true,Mode::Parallel,3),(false,Mode::Serial,1)] {
+        let mut r=rig(if yes {"parallel-yes"} else {"parallel-no"});
+        let task=r.a.task.id;
+        let words="同时新建两个不同的Excel工作表，分别计算和整理结果";
+        r.a.task.heard=words.into();r.a.task.engaged=true;
+        assert!(r.a.offer_parallel(words,true));
+        assert!(r.a.confirm.as_ref().unwrap().parallel);
+        assert!(r.a.flights.is_empty());
+        if !yes {r.a.task.heard.push_str("\n不要");}
+        r.a.on_guard(if yes {GuardEv::Confirm}else{GuardEv::Refuse});
+        assert_eq!(r.a.task.heard, words);
+        assert_eq!(r.a.task.parallel,mode);
+        assert_eq!(r.a.request_limit(),limit);
+        assert_eq!(r.a.task.id,task);
+        assert!(r.a.task.finished.is_none(),"serial is not cancellation");
+        assert!(!r.a.flights.is_empty(),"ordinary model request starts after the choice");
+        assert!(r.a.confirm.is_none());
+        assert!(!r.a.offer_parallel(words,true),"only ask once per task");
+        r.a.stop_task("test");
+        assert_eq!(r.a.task.parallel,Mode::Default);
+    }
+}

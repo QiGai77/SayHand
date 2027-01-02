@@ -44,7 +44,7 @@ impl Agent {
         say!("需要确认：{what}\n  {say}“确认”{or}或按 {} 执行，{say}“不要”{or}取消", keys::pretty(&self.cfg.hotkeys.confirm));
         self.log.ev("confirm_asked", json!({"what": self.log.private(&what)}));
         self.task.steps.push(Step { flight: id, call, private: true, ..Step::plain(step, &format!("ask_confirm({what:?})"), "", Came::Other, "waiting for the user") });
-        self.confirm = Some(Confirm { what: what.clone(), step, since: Instant::now(), heard: self.task.heard.len(), flight: id, asked, then: vec![] });
+        self.confirm = Some(Confirm { parallel: false, what: what.clone(), step, since: Instant::now(), heard: self.task.heard.len(), flight: id, asked, then: vec![] });
         self.task.utterance.clear();
         self.task.phrase_checked = true;
         // beside the ball there are buttons for it
@@ -89,8 +89,9 @@ impl Agent {
             self.task.lapsed = (heard, vec![]);
         }
         self.task.lapsed.1.push(what);
+        let parallel=c.parallel;
         self.answer(false, NOT_IN_TIME);
-        self.ask(Reason::NextStep);
+        if !parallel { self.ask(Reason::NextStep); }
     }
 
     /// The question is answered or dropped, so it goes from the screen too.
@@ -102,6 +103,21 @@ impl Agent {
 
     pub(super) fn answer(&mut self, yes: bool, words: &str) {
         let Some(c) = self.take_question() else { return };
+        if c.parallel {
+            if self.task.heard.get(c.heard..).is_some_and(crate::parallel_choice::choice_reply) {
+                self.task.heard.truncate(c.heard);
+                self.task.utterance.clear();
+            }
+            self.task.parallel=if yes {crate::parallel_choice::Mode::Parallel} else {crate::parallel_choice::Mode::Serial};
+            if let Some(s)=self.task.steps.iter_mut().find(|s|s.id==c.step) {
+                s.result=if yes {"user chose parallel target preparation"}else{"user chose serial target preparation"}.into();
+            }
+            self.log.ev("parallel_choice",json!({"mode":self.task.parallel.name(),"checks":self.task.parallel.checks()}));
+            crate::operation_benchmark::parallel(self.task.id,self.task.parallel.name(),c.since.elapsed());
+            self.task.touched=Instant::now();
+            self.ask(Reason::Speech);
+            return;
+        }
         // nothing but the yes has come since, and what is marked on the screen is what was marked there then
         let only_yes = self.task.heard.get(c.heard..).is_some_and(|n| !n.contains(char::is_alphanumeric) || phrases::is_confirm(n));
         let then = c.then;
@@ -185,6 +201,7 @@ impl Agent {
             GuardEv::NoTalk => self.on_no_talk(),
             GuardEv::Confirm => self.answer(true, CONFIRMED),
             GuardEv::Refuse => {
+                if self.confirm.as_ref().is_some_and(|c|c.parallel) {self.answer(false,"serial");return;}
                 crate::operation_benchmark::finish(self.task.id, "stopped");
                 self.answer(false, "the user refused");
                 self.is_over();

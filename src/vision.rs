@@ -115,12 +115,14 @@ pub struct Ask {
     pub scale: f64,
     /// None: a question that stands for itself.
     pub link: Option<Link>,
+    /// Maximum concurrent read-only target preparation jobs, chosen per task.
+    pub check_workers: usize,
 }
 
 impl Ask {
     /// A question about this screen and nothing else.
     pub fn about(frame: Arc<Frame>, size: (u32, u32), text: String) -> Self {
-        Self { frame, cross: None, back: vec![], text, views: vec![], film: None, size, scale: 1.0, link: None }
+        Self { frame, cross: None, back: vec![], text, views: vec![], film: None, size, scale: 1.0, link: None, check_workers: crate::work_lanes::MAX_WORKERS }
     }
 }
 
@@ -963,14 +965,21 @@ impl Vision {
 
     async fn run(&self, a: Ask, hold: Hold, size: &mut (u32, u32), on: &mut impl FnMut((u32, u32), ModelEv)) -> Result<()> {
         let (mut later, looked, words) = (Later::new(), Looked::default(), Looked::default());
-        let mut end = self.read(a, hold, size, on, &mut later, &looked, &words).await;
-        // whatever became of the rest, what is there of it counts
+        let (worker_news, mut news) = tokio::sync::mpsc::unbounded_channel::<ModelEv>();
+        let mut end = self.read(a, hold, size, on, &mut later, &looked, &words, &worker_news, &mut news).await;
+        // Keep reporting actual worker lifetimes even after provider stream ends.
         while !later.is_empty() {
             tokio::select! {
-                Some(e) = later.next() => deliver(*size, e, on),
+                biased;
+                Some(event)=news.recv()=>on(*size,event),
+                Some(e) = later.next() => {
+                    while let Ok(event)=news.try_recv(){on(*size,event);}
+                    deliver(*size, e, on);
+                },
                 () = tokio::time::sleep(BEAT) => on(*size, ModelEv::Coming),
             }
         }
+        while let Ok(event)=news.try_recv(){on(*size,event);}
         for (name, found) in [("second_looks", looked), ("by_words", words)] {
             let found = std::mem::take(&mut *found.lock().unwrap());
             if let Ok(ModelEv::End { usage, .. }) = &mut end
@@ -984,12 +993,12 @@ impl Vision {
     }
 
     /// Reads one answer and gives back its end.
-    async fn read(&self, mut a: Ask, hold: Hold, size: &mut (u32, u32), on: &mut impl FnMut((u32, u32), ModelEv), later: &mut Later, looked: &Looked, words: &Looked) -> Result<ModelEv> {
+    async fn read(&self, mut a: Ask, hold: Hold, size: &mut (u32, u32), on: &mut impl FnMut((u32, u32), ModelEv), later: &mut Later, looked: &Looked, words: &Looked, worker_news: &tokio::sync::mpsc::UnboundedSender<ModelEv>, news: &mut tokio::sync::mpsc::UnboundedReceiver<ModelEv>) -> Result<ModelEv> {
         let mut row = Row::default();
         let mut sequence = 0u64;
         // A streamed answer may nominate many targets. Limit actual independent
         // preparation jobs, but preserve its original action ordering.
-        let slots = crate::work_pool::Pool::new(crate::work_lanes::MAX_WORKERS);
+        let slots = crate::work_pool::Pool::new(a.check_workers.clamp(1,crate::work_lanes::MAX_WORKERS));
         let t0 = Instant::now();
         let (quality, frame, cross, back, views, film) = (self.quality, a.frame.clone(), a.cross, std::mem::take(&mut a.back), std::mem::take(&mut a.views), a.film.take());
         let silent = self.silence(if self.ponders() { SILENT_THINKING } else { SILENT });
@@ -1055,7 +1064,10 @@ impl Vision {
         let mut hold = Some(hold);
         loop {
             let next = tokio::select! {
+                biased;
+                Some(event) = news.recv() => { on(*size,event); continue; }
                 Some(e) = later.next(), if !later.is_empty() => {
+                    while let Ok(event)=news.try_recv(){on(*size,event);}
                     deliver(*size, e, on);
                     continue;
                 }
@@ -1137,13 +1149,15 @@ impl Vision {
                             ModelEv::Call { action, call, target: Some(t) } if holds.is_some() || by_words && !t.words.is_empty() && action.point().is_some() => {
                                 sequence += 1;
                                 let job = sequence;
-                                if let Some(point) = action.point() {
-                                    on(*size, ModelEv::Checking { sequence: job, point, label: t.what.clone() });
-                                }
-                                let (me, frame, looked, words, slots) = (self.clone(), pressed.clone(), looked.clone(), words.clone(), slots.clone());
+                                let (me, frame, looked, words, slots, news) = (self.clone(), pressed.clone(), looked.clone(), words.clone(), slots.clone(), (*worker_news).clone());
                                 later.push_back(Box::pin(async move {
-                                    let result = slots.run(me.press_on(shown, frame, action, call, t, holds, looked, words)).await;
-                                    (Some(job), result)
+                                    let result = slots.run(async move {
+                                        if let Some(point)=action.point() { let _=news.send(ModelEv::Checking{sequence:job,point,label:t.what.clone()}); }
+                                        let result=me.press_on(shown,frame,action,call,t,holds,looked,words).await;
+                                        let _=news.send(ModelEv::CheckEnded{sequence:job});
+                                        result
+                                    }).await;
+                                    (None, result)
                                 }));
                             }
                             // the pointer is on its way to the step before

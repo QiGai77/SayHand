@@ -52,6 +52,7 @@ mod overlay;
 mod phrases;
 mod pointer_lease;
 mod parallel_inspect;
+mod parallel_choice;
 mod probe;
 mod prompts;
 mod proxy;

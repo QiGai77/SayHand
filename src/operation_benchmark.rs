@@ -34,9 +34,9 @@ struct Request { id: u64, at_ms: u64, first_action_ms: Option<u64>, total_ms: Op
 #[derive(Serialize)]
 struct Step { id: usize, request: u64, action: String, dispatched_ms: u64, start_ms: Option<u64>, last_input_ms: Option<u64>, finished_ms: Option<u64>, screen_wait_ms: Option<u64>, status: &'static str }
 #[derive(Serialize)]
-struct Run { run_id: u64, case: usize, model: String, speed: &'static str, #[serde(skip)] task: u64, #[serde(skip)] start: Instant, total_ms: Option<u64>, status: &'static str, verdict: Option<bool>, interventions: u32, requests: Vec<Request>, steps: Vec<Step>, truncated: bool }
+struct Run { run_id: u64, case: usize, model: String, speed: &'static str, parallel: &'static str, parallel_choice_ms: Option<u64>, #[serde(skip)] task: u64, #[serde(skip)] start: Instant, total_ms: Option<u64>, status: &'static str, verdict: Option<bool>, interventions: u32, requests: Vec<Request>, steps: Vec<Step>, truncated: bool }
 impl Run {
-    fn new(run_id: u64, case: usize, task: u64, model: String, speed: &'static str) -> Self { Self { run_id, case, model, speed, task, start: Instant::now(), total_ms: None, status:"running", verdict:None, interventions:0, requests:vec![], steps:vec![], truncated:false } }
+    fn new(run_id: u64, case: usize, task: u64, model: String, speed: &'static str) -> Self { Self { run_id, case, model, speed, parallel:"default", parallel_choice_ms:None, task, start: Instant::now(), total_ms: None, status:"running", verdict:None, interventions:0, requests:vec![], steps:vec![], truncated:false } }
     fn elapsed(&self, t: Instant) -> u64 { ms(t.saturating_duration_since(self.start)) }
 }
 #[derive(Default)]
@@ -80,6 +80,7 @@ pub fn snapshot() -> Value { BOOK.lock().unwrap().snapshot() }
 pub fn active() -> bool { ACTIVE.load(Ordering::Relaxed) }
 pub fn verdict(index: usize, pass: bool) { if let Some(r)=BOOK.lock().unwrap().runs.iter_mut().find(|r|r.run_id==index as u64 && r.status!="running") {r.verdict=Some(pass);} }
 pub fn finish(task: u64, status: &'static str) { if !active(){return;} let mut b=BOOK.lock().unwrap(); b.finish(task,status); if b.active(task).is_none() && !b.runs.last().is_some_and(|r|r.status=="running") {ACTIVE.store(false,Ordering::Relaxed);} }
+pub fn parallel(task:u64,mode:&'static str,elapsed:Duration) {if !active(){return;}if let Some(r)=BOOK.lock().unwrap().active(task){r.parallel=mode;r.parallel_choice_ms=Some(ms(elapsed));}}
 pub fn intervention(task: u64) {if !active(){return;} if let Some(r)=BOOK.lock().unwrap().active(task){r.interventions=r.interventions.saturating_add(1);} }
 pub fn request(task: u64, id:u64) { if !active(){return;} if let Some(r)=BOOK.lock().unwrap().active(task) { if r.requests.len()>=MAX_ROWS {r.truncated=true;return;} let at_ms=r.elapsed(Instant::now()); r.requests.push(Request{id,at_ms,first_action_ms:None,total_ms:None,status:"pending"}); } }
 pub fn response(task:u64,id:u64,first:bool,end:Option<&'static str>) { if !active(){return;} if let Some(r)=BOOK.lock().unwrap().active(task) { let now=r.elapsed(Instant::now()); if let Some(q)=r.requests.iter_mut().find(|q|q.id==id) { let d=now.saturating_sub(q.at_ms); if first {q.first_action_ms.get_or_insert(d);} if let Some(status)=end {q.total_ms=Some(d);q.status=status;} } } }

@@ -6,7 +6,7 @@ use super::*;
 impl Agent {
     /// With OpenAI the second one goes on from the same answer as the first, on a lane of its own. Whoever does not remember anything needs none.
     pub(super) fn keeps_both(&self) -> bool {
-        self.cfg.afresh() && !self.one_lane()
+        self.task.parallel != crate::parallel_choice::Mode::Serial && self.cfg.afresh() && !self.one_lane()
     }
 
     /// Something has come of our own step since the picture was taken that is being thought about.
