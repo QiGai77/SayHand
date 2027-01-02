@@ -88,11 +88,12 @@ impl Lease {
         self.1.load(Ordering::Relaxed)
     }
 
-    pub fn park(&self) {
+    pub fn park(&self) -> bool {
         let mut s = self.0.lock().unwrap();
-        if s.hold != Hold::Free {
+        if s.hold != Hold::Free && !s.contention {
             s.hold = Hold::Parked;
-        }
+            true
+        } else { false }
     }
 
     /// Where the pointer has to go back to, including what the user moved meanwhile. None if nothing is on loan.
@@ -173,6 +174,7 @@ mod tests {
         assert!(!l.contended());
         l.on_move((1, -1), Instant::now());
         assert!(l.contended());
+        assert!(!l.park(), "movement wins even at the final park boundary");
         assert_eq!(l.end(), Some((11,19)));
         assert!(!l.contended());
         l.begin(|| (11,19), LONG);

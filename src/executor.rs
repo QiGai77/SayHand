@@ -915,12 +915,10 @@ impl Executor {
             .and_then(|_| self.pointer_step(gen_, a))
             .and_then(|_| self.tend());
         self.free();
-        if park && r.is_ok() {
-            self.lease.park();
-        } else {
-            self.give_back();
-        }
-        r
+        if park && r.is_ok() && self.lease.park() { return r; }
+        let contested = self.lease.contended();
+        self.give_back();
+        if contested && r.is_ok() { Err(Kind::Failed(TAKEN_BACK)) } else { r }
     }
 
     fn give_back(&mut self) {
@@ -1289,10 +1287,10 @@ impl Executor {
         // what is held already stays as it is
         let keys: Vec<u16> = c.keys.into_iter().filter(|k| !self.grip.keys.contains(k)).collect();
         self.allowed(&keys)?;
-        if !self.practice && !keys.is_empty() { self.tip.keyboard_feedback(self.body.typing_position(), None); }
-        for &k in &keys {
+        for (i, &k) in keys.iter().enumerate() {
             self.last_press = Instant::now();
             Self::sent(self.body.key(k, true))?;
+            if !self.practice && i==0 { self.tip.keyboard_feedback(self.body.typing_position(), None); }
             nap(KEY / 3);
         }
         nap(KEY);

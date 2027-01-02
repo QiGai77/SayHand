@@ -34,37 +34,43 @@ struct Request { id: u64, at_ms: u64, first_action_ms: Option<u64>, total_ms: Op
 #[derive(Serialize)]
 struct Step { id: usize, request: u64, action: String, dispatched_ms: u64, start_ms: Option<u64>, last_input_ms: Option<u64>, finished_ms: Option<u64>, screen_wait_ms: Option<u64>, status: &'static str }
 #[derive(Serialize)]
-struct Run { case: usize, model: String, speed: &'static str, #[serde(skip)] task: u64, #[serde(skip)] start: Instant, total_ms: Option<u64>, status: &'static str, verdict: Option<bool>, interventions: u32, requests: Vec<Request>, steps: Vec<Step>, truncated: bool }
+struct Run { run_id: u64, case: usize, model: String, speed: &'static str, #[serde(skip)] task: u64, #[serde(skip)] start: Instant, total_ms: Option<u64>, status: &'static str, verdict: Option<bool>, interventions: u32, requests: Vec<Request>, steps: Vec<Step>, truncated: bool }
 impl Run {
-    fn new(case: usize, task: u64, model: String, speed: &'static str) -> Self { Self { case, model, speed, task, start: Instant::now(), total_ms: None, status:"running", verdict:None, interventions:0, requests:vec![], steps:vec![], truncated:false } }
+    fn new(run_id: u64, case: usize, task: u64, model: String, speed: &'static str) -> Self { Self { run_id, case, model, speed, task, start: Instant::now(), total_ms: None, status:"running", verdict:None, interventions:0, requests:vec![], steps:vec![], truncated:false } }
     fn elapsed(&self, t: Instant) -> u64 { ms(t.saturating_duration_since(self.start)) }
 }
 #[derive(Default)]
-struct Book { runs: Vec<Run>, error: Option<&'static str> }
+struct Book { next: u64, runs: Vec<Run>, error: Option<&'static str> }
 static ACTIVE: AtomicBool = AtomicBool::new(false);
-static BOOK: Mutex<Book> = Mutex::new(Book { runs: vec![], error:None });
+static BOOK: Mutex<Book> = Mutex::new(Book { next: 0, runs: vec![], error:None });
 impl Book {
     fn active(&mut self, task: u64) -> Option<&mut Run> { self.runs.last_mut().filter(|r| r.task == task && r.status == "running") }
     fn start(&mut self, case: usize, task: u64, model: String, speed: &'static str) -> bool {
         if self.runs.last().is_some_and(|r| r.status == "running") || !CASES.iter().any(|c| c.id == case) { return false; }
         self.error = None;
         if self.runs.len() == MAX_HISTORY { self.runs.remove(0); }
-        self.runs.push(Run::new(case, task, model, speed)); true
+        self.next = self.next.saturating_add(1);
+        self.runs.push(Run::new(self.next, case, task, model, speed)); true
     }
     fn finish(&mut self, task: u64, status: &'static str) {
         if let Some(r) = self.active(task) { r.total_ms = Some(r.elapsed(Instant::now())); r.status = status; }
     }
     fn snapshot(&self) -> Value {
-        let runs: Vec<Value> = self.runs.iter().enumerate().map(|(i,r)| {
+        let runs: Vec<Value> = self.runs.iter().map(|r| {
             let mut v = serde_json::to_value(r).expect("serializable report");
             let mut responses:Vec<u64> = r.requests.iter().filter_map(|q| q.first_action_ms).collect();
             let mut steps:Vec<u64> = r.steps.iter().filter_map(|s| Some(s.finished_ms?.saturating_sub(s.dispatched_ms))).collect();
             let percentile=|a:&mut Vec<u64>, p:usize| -> Option<u64> { a.sort_unstable(); if a.is_empty(){None}else{Some(a[(a.len()-1)*p/100])} };
             let ok=r.steps.iter().filter(|s| s.status=="done").count();
-            v["index"]=json!(i); v["elapsed_ms"]=json!(r.total_ms.unwrap_or_else(|| r.elapsed(Instant::now())));
-            v["metrics"]=json!({"requests":r.requests.len(),"steps":r.steps.len(),"done_steps":ok,"first_response_ms":r.requests.iter().filter_map(|q| q.first_action_ms.map(|ms| q.at_ms+ms)).min(),"response_p50_ms":percentile(&mut responses,50),"response_p90_ms":percentile(&mut responses,90),"step_p50_ms":percentile(&mut steps,50),"step_p90_ms":percentile(&mut steps,90)}); v
+            let response_mean = (!responses.is_empty()).then(|| responses.iter().sum::<u64>()/responses.len() as u64);
+            let step_mean = (!steps.is_empty()).then(|| steps.iter().sum::<u64>()/steps.len() as u64);
+            let wait_sum = r.steps.iter().filter_map(|s|s.screen_wait_ms).sum::<u64>();
+            v["index"]=json!(r.run_id); v["elapsed_ms"]=json!(r.total_ms.unwrap_or_else(|| r.elapsed(Instant::now())));
+            v["metrics"]=json!({"requests":r.requests.len(),"steps":r.steps.len(),"done_steps":ok,"first_response_ms":r.requests.iter().filter_map(|q| q.first_action_ms.map(|ms| q.at_ms+ms)).min(),"response_p50_ms":percentile(&mut responses,50),"response_p90_ms":percentile(&mut responses,90),"step_p50_ms":percentile(&mut steps,50),"step_p90_ms":percentile(&mut steps,90),"response_mean_ms":response_mean,"step_mean_ms":step_mean,"screen_wait_total_ms":wait_sum}); v
         }).collect();
-        json!({"schema":1,"cases":CASES,"runs":runs,"error":self.error})
+        let verified=self.runs.iter().filter(|r|r.verdict.is_some()).count();
+        let passed=self.runs.iter().filter(|r|r.verdict==Some(true)).count();
+        json!({"schema":1,"cases":CASES,"runs":runs,"error":self.error,"verified":verified,"passed":passed})
     }
 }
 pub fn case(id: usize) -> Option<&'static Case> { CASES.iter().find(|c| c.id==id) }
@@ -72,7 +78,7 @@ pub fn start(id: usize, task: u64, model: String, speed: &'static str) -> bool {
 pub fn rejected(error: &'static str) { BOOK.lock().unwrap().error=Some(error); }
 pub fn snapshot() -> Value { BOOK.lock().unwrap().snapshot() }
 pub fn active() -> bool { ACTIVE.load(Ordering::Relaxed) }
-pub fn verdict(index: usize, pass: bool) { if let Some(r)=BOOK.lock().unwrap().runs.get_mut(index).filter(|r|r.status!="running") {r.verdict=Some(pass);} }
+pub fn verdict(index: usize, pass: bool) { if let Some(r)=BOOK.lock().unwrap().runs.iter_mut().find(|r|r.run_id==index as u64 && r.status!="running") {r.verdict=Some(pass);} }
 pub fn finish(task: u64, status: &'static str) { if !active(){return;} let mut b=BOOK.lock().unwrap(); b.finish(task,status); if b.active(task).is_none() && !b.runs.last().is_some_and(|r|r.status=="running") {ACTIVE.store(false,Ordering::Relaxed);} }
 pub fn intervention(task: u64) {if !active(){return;} if let Some(r)=BOOK.lock().unwrap().active(task){r.interventions=r.interventions.saturating_add(1);} }
 pub fn request(task: u64, id:u64) { if !active(){return;} if let Some(r)=BOOK.lock().unwrap().active(task) { if r.requests.len()>=MAX_ROWS {r.truncated=true;return;} let at_ms=r.elapsed(Instant::now()); r.requests.push(Request{id,at_ms,first_action_ms:None,total_ms:None,status:"pending"}); } }
@@ -84,5 +90,5 @@ pub fn step(task:u64,id:usize,started:Option<Instant>,acted:Instant,wait:Option<
 mod tests {
     use super::*;
     #[test] fn run_does_not_claim_success_and_is_task_bound() {let mut b=Book::default();assert!(b.start(6,44,"fixture".into(),"fast"));assert!(!b.start(7,45,"other".into(),"fast"));assert!(b.active(45).is_none());b.finish(45,"claimed_done");assert!(b.active(44).is_some());b.finish(44,"claimed_done");let j=b.snapshot();assert_eq!(j["runs"][0]["status"],"claimed_done");assert!(j["runs"][0]["verdict"].is_null());assert!(j["runs"][0]["metrics"]["response_p90_ms"].is_null());assert!(b.start(7,45,"other".into(),"slow"));}
-    #[test] fn limits_and_unknown_cases() {let mut b=Book::default();assert!(!b.start(99,1,"m".into(),"fast"));for i in 0..(MAX_HISTORY+2) {assert!(b.start(1,i as u64,"m".into(),"fast"));b.finish(i as u64,"stopped");}assert_eq!(b.runs.len(),MAX_HISTORY);assert_eq!(b.runs.first().unwrap().task,2);}
+    #[test] fn limits_and_unknown_cases() {let mut b=Book::default();assert!(!b.start(99,1,"m".into(),"fast"));for i in 0..(MAX_HISTORY+2) {assert!(b.start(1,i as u64,"m".into(),"fast"));b.finish(i as u64,"stopped");}assert_eq!(b.runs.len(),MAX_HISTORY);assert_eq!(b.runs.first().unwrap().task,2);assert_eq!(b.runs.first().unwrap().run_id,3);}
 }

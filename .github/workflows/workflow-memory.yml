@@ -36,6 +36,7 @@ jobs:
       - name: Physical mouse priority and exact return on movement
         run: |
           cargo +stable test --locked --bin sayhand pointer_lease::tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo +stable test --locked --bin sayhand fast_user_mouse_priority_releases_a_held_button_on_one_pixel
       - name: Workflow memory, GPT labels and full agent routing
         run: cargo +stable test --locked --bin sayhand workflow
@@ -96,3 +97,20 @@ jobs:
           name: provider-settings-fixture
           path: ${{ runner.temp }}/sayhand-ui-evidence/*.png
           if-no-files-found: ignore
+
+      - name: Build Windows x64 preview executable (release profile)
+        run: cargo +stable build --locked --release --bin sayhand
+      - name: Assemble preview with hash and license
+        shell: pwsh
+        run: |
+          $out = "${{ runner.temp }}/sayhand-preview"
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          Copy-Item target/release/sayhand.exe,LICENSE -Destination $out
+          Copy-Item docs/third-party -Destination "$out/third-party" -Recurse
+          $hash = (Get-FileHash -Path "$out/sayhand.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  sayhand.exe" | Set-Content -Encoding ascii "$out/SHA256SUMS.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sayhand-benchmark-preview-x64
+          path: ${{ runner.temp }}/sayhand-preview/*
+          if-no-files-found: error

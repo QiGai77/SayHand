@@ -185,6 +185,7 @@ impl Agent {
             GuardEv::NoTalk => self.on_no_talk(),
             GuardEv::Confirm => self.answer(true, CONFIRMED),
             GuardEv::Refuse => {
+                crate::operation_benchmark::finish(self.task.id, "stopped");
                 self.answer(false, "the user refused");
                 self.is_over();
             }
