@@ -66,13 +66,15 @@ struct Suite {
     order: Vec<usize>,
     run_ids: Vec<u64>,
     start: Instant,
+    ready_after: Instant,
     total_ms: Option<u64>,
     status: &'static str,
     reason: Option<&'static str>,
 }
 impl Suite {
     fn new(id: u64, scope: Scope, root: PathBuf) -> Self {
-        Self { id, scope, root, order: scope.order(), run_ids: vec![], start: Instant::now(), total_ms: None, status: "running", reason: None }
+        let now=Instant::now();
+        Self { id, scope, root, order: scope.order(), run_ids: vec![], start: now, ready_after:now+CASE_SETTLE, total_ms: None, status: "running", reason: None }
     }
     fn finish(&mut self, status: &'static str, reason: Option<&'static str>) {
         if self.status != "running" { return; }
@@ -164,6 +166,7 @@ impl Book {
     fn poll_suite(&mut self, task: u64, idle: bool, now: Instant) -> SuitePoll {
         if !self.suite_active() { return SuitePoll::Idle; }
         let mut stop = None;
+        let mut settled=false;
         if self.is_running() {
             if let Some(r) = self.active(task) {
                 if r.truncated { stop = Some("limit_reached"); }
@@ -177,6 +180,7 @@ impl Book {
                         if let Some(dir)=r.artifact_dir.as_ref() {
                             r.assessment=Some(verify::assess(r.case,dir));
                         }
+                        settled=true;
                     }
                 }
             } else { stop = Some("interrupted"); }
@@ -187,22 +191,24 @@ impl Book {
         }
         if self.is_running() {return SuitePoll::Idle;}
         let s = self.suite.as_mut().expect("active suite");
-        if s.run_ids.is_empty() {
-            let waited=now.saturating_duration_since(s.start);
-            if waited<CASE_SETTLE{return SuitePoll::Idle;}
-            if !idle && waited>Duration::from_secs(5){
+        if s.run_ids.len()==s.order.len() {s.finish("completed",None);return SuitePoll::Completed;}
+        // Always yield back to the event loop after verification. A queued
+        // Stop or human input must be delivered before the next model request.
+        if settled {s.ready_after=now+CASE_SETTLE;return SuitePoll::Idle;}
+        if now<s.ready_after{return SuitePoll::Idle;}
+        if !idle {
+            if now.saturating_duration_since(s.ready_after)>Duration::from_secs(5){
                 self.cancel_suite("interrupted");return SuitePoll::Stop("interrupted");
             }
+            return SuitePoll::Idle;
         }
-        if !idle{return SuitePoll::Idle;}
-        if let Some(&id) = s.order.get(s.run_ids.len()) { SuitePoll::Start(id) }
-        else { s.finish("completed", None); SuitePoll::Completed }
+        SuitePoll::Start(s.order[s.run_ids.len()])
     }
     fn suite_snapshot(&self) -> Option<Value> {
         let s = self.suite.as_ref()?;
         let entries: Vec<Value> = s.order.iter().enumerate().map(|(i, id)| {
             let r = s.run_ids.get(i).and_then(|rid| self.runs.iter().find(|r| r.run_id == *rid));
-            json!({"case":id, "run_id":s.run_ids.get(i), "status":r.map(|r| r.status).unwrap_or(if s.status=="running" { "pending" } else { "not_run" }), "verdict":r.and_then(|r| r.verdict), "assessment":r.and_then(|r|r.assessment.as_ref()), "total_ms":r.and_then(|r| r.total_ms), "limit_ms":ms(case_limit(*id))})
+            json!({"case":id, "run_id":s.run_ids.get(i), "status":r.map(|r| r.status).unwrap_or(if s.run_ids.get(i).is_some() { "record_evicted" } else if s.status=="running" { "pending" } else { "not_run" }), "verdict":r.and_then(|r| r.verdict), "assessment":r.and_then(|r|r.assessment.as_ref()), "total_ms":r.and_then(|r| r.total_ms), "limit_ms":ms(case_limit(*id))})
         }).collect();
         let completed = entries.iter().filter(|e| e["status"] == "claimed_done").count();
         let verified = entries.iter().filter(|e| !e["verdict"].is_null()).count();
@@ -214,8 +220,10 @@ impl Book {
         let auto_pending=assessments.iter().filter(|a|a.status=="needs_validation").count();
         let passed_points:usize=assessments.iter().map(|a|a.passed).sum();
         let failed_points:usize=assessments.iter().map(|a|a.failed).sum();
-        let unverified_points:usize=assessments.iter().map(|a|a.unverified).sum();
-        Some(json!({"id":s.id,"scope":s.scope.name(),"artifact_dir":s.root,"status":s.status,"reason":s.reason,"elapsed_ms":s.total_ms.unwrap_or_else(|| ms(s.start.elapsed())),"total":s.order.len(),"completed":completed,"verified":verified,"passed":passed,"current_case":current,"auto_pass":auto_pass,"auto_fail":auto_fail,"auto_pending":auto_pending,"score":{"passed":passed_points,"failed":failed_points,"unverified":unverified_points,"total":passed_points+failed_points+unverified_points},"entries":entries}))
+        let assessed_points:usize=assessments.iter().map(|a|a.total).sum();
+        let planned_points:usize=s.order.iter().map(|id|verify::criteria_count(*id)).sum();
+        let unverified_points=planned_points.saturating_sub(passed_points+failed_points);
+        Some(json!({"id":s.id,"scope":s.scope.name(),"artifact_dir":s.root,"status":s.status,"reason":s.reason,"elapsed_ms":s.total_ms.unwrap_or_else(|| ms(s.start.elapsed())),"total":s.order.len(),"completed":completed,"verified":verified,"passed":passed,"current_case":current,"auto_pass":auto_pass,"auto_fail":auto_fail,"auto_pending":auto_pending,"score":{"passed":passed_points,"failed":failed_points,"unverified":unverified_points,"total":planned_points,"assessed":assessed_points,"not_run":planned_points.saturating_sub(assessed_points)},"entries":entries}))
     }
     fn snapshot(&self) -> Value {
         let runs: Vec<Value> = self.runs.iter().map(|r| {
@@ -322,13 +330,19 @@ mod tests {
         std::fs::write(r.artifact_dir.as_ref().unwrap().join("square.txt"),(1..=20).map(|i|format!("{i},{}\n",i*i)).collect::<String>()).unwrap();
         b.finish(41,"claimed_done");
         assert_eq!(b.poll_suite(41,false,Instant::now()+CASE_SETTLE),SuitePoll::Idle);
-        assert_eq!(b.poll_suite(41,true,Instant::now()+CASE_SETTLE),SuitePoll::Start(2));
+        let ready=Instant::now()+CASE_SETTLE;
+        assert_eq!(b.poll_suite(41,true,ready),SuitePoll::Idle);
+        assert_eq!(b.poll_suite(41,true,ready+CASE_SETTLE),SuitePoll::Start(2));
         let report=b.snapshot();assert_eq!(report["runs"][0]["assessment"]["status"],"pass");
         assert!(report["runs"][0]["verdict"].is_null(),"automatic scoring is separate from manual verdict");
         assert_eq!(report["suite"]["score"]["passed"],3);
+        assert_eq!(report["suite"]["score"]["total"],11);
+        assert_eq!(report["suite"]["score"]["unverified"],8);
         assert!(b.start_case(2,42,"m".into(),"fast",true));add_done_step(b.active(42).unwrap());
         b.finish(42,"claimed_done");
-        assert_eq!(b.poll_suite(42,true,Instant::now()+CASE_SETTLE),SuitePoll::Start(3));
+        let ready=Instant::now()+CASE_SETTLE;
+        assert_eq!(b.poll_suite(42,true,ready),SuitePoll::Idle);
+        assert_eq!(b.poll_suite(42,true,ready+CASE_SETTLE),SuitePoll::Start(3));
         assert_eq!(b.snapshot()["runs"][1]["assessment"]["status"],"fail","claimed done without an output file is not a pass");
         assert!(b.start_case(3,43,"m".into(),"fast",true));add_done_step(b.active(43).unwrap());
         b.finish(43,"claimed_done");

@@ -148,7 +148,8 @@ fn exact_excel(r:&mut Rubric,z:Option<Zip>) {
     r.check("OOXML 明细工作簿",valid&&workbook.as_ref().is_some_and(|s|s.contains("name=\"明细\"")),"验证 CRC、单工作表、名称明细");
     let Some((sheet,z))=sheet.zip(z).filter(|_|valid) else {
         r.unknown("A1:C6 固定明细","无法解析工作簿");
-        r.unknown("D2:D6 行公式及缓存值","无法解析工作簿");
+        r.unknown("D2:D6 对应行乘积公式","无法解析工作簿");
+        r.unknown("D2:D6 五个计算缓存值","无法解析工作簿");
         r.unknown("正确的柱形图与来源","无法解析工作簿");
         return;
     };
@@ -311,6 +312,11 @@ fn workbook(r:&mut Rubric,id:usize,z:Option<Zip>) {
     r.unknown("全部原题数值、语义及交互验收","原始数据对应关系、公式数值、图表内容、参数联动与视觉排版需要进一步核验");
 }
 
+/// Fixed rubric size, including checks that may require later human review.
+pub(super) fn criteria_count(id:usize)->usize {
+    match id {1|2|5=>3,3|4=>5,6|7|9=>2,8=>4,10|12|13|14=>7,11=>8,15=>9,_=>1}
+}
+
 pub(super) fn assess(id:usize,dir:&Path)->Assessment {
     let mut r=Rubric::new();
     match id {
@@ -375,7 +381,9 @@ pub(super) fn assess(id:usize,dir:&Path)->Assessment {
         }
         _=>r.unknown("未支持","无内置验收规则")
     }
-    r.finish()
+    let a=r.finish();
+    debug_assert_eq!(a.total,criteria_count(id));
+    a
 }
 
 #[cfg(test)]

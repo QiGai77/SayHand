@@ -16,13 +16,13 @@ const cases=Array.from({length:15},(_,i)=>({id:i+1,level:Math.min(5,Math.ceil((i
   window.finishFixture=()=>{complete(runs[0]);report();};
   window.suiteNext=()=>{
     complete(runs[0]);runs[0].assessment={status:'pass',passed:3,failed:0,unverified:0,total:3,checks:[{label:'平方表已保存',result:'pass',detail:'真实文件检查示例'}]};
-    suite.completed=1;suite.auto_pass=1;suite.score={passed:3,failed:0,unverified:0,total:3};Object.assign(suite.entries[0],{status:'claimed_done',assessment:runs[0].assessment,total_ms:8100});Object.assign(suite.entries[1],{status:'running',run_id:1});suite.current_case=2;runs.push(mkRun(2,1));report();
+    suite.completed=1;suite.auto_pass=1;suite.score={passed:3,failed:0,unverified:8,total:11};Object.assign(suite.entries[0],{status:'claimed_done',assessment:runs[0].assessment,total_ms:8100});Object.assign(suite.entries[1],{status:'running',run_id:1});suite.current_case=2;runs.push(mkRun(2,1));report();
   };
   const c=window.chrome||{};if(!window.chrome)Object.defineProperty(window,'chrome',{value:c});Object.defineProperty(c,'webview',{value:{addEventListener:(t,f)=>{if(t==='message')listeners.push(f)},postMessage:m=>{
     window.msg.push(m);
     if(m.do==='ready')setTimeout(()=>emit({say:'state',state}),10);
     if(m.do==='benchmark-start'){runs=[mkRun(m.id)];suite=null;}
-    if(m.do==='benchmark-suite-start'){runs=[mkRun(1)];suite={status:'running',scope:m.scope,total:3,completed:0,current_case:1,elapsed_ms:7200,auto_pass:0,auto_fail:0,auto_pending:0,score:{passed:0,failed:0,unverified:0,total:0},entries:[{case:1,status:'running',run_id:0,limit_ms:120000},{case:2,status:'pending',limit_ms:120000},{case:3,status:'pending',limit_ms:180000}],artifact_dir:'fixture-only'};}
+    if(m.do==='benchmark-suite-start'){runs=[mkRun(1)];suite={status:'running',scope:m.scope,total:3,completed:0,current_case:1,elapsed_ms:7200,auto_pass:0,auto_fail:0,auto_pending:0,score:{passed:0,failed:0,unverified:11,total:11},entries:[{case:1,status:'running',run_id:0,limit_ms:120000},{case:2,status:'pending',limit_ms:120000},{case:3,status:'pending',limit_ms:180000}],artifact_dir:'fixture-only'};}
     if(m.do==='benchmark-stop'&&suite){suite.status='stopped';suite.reason='stopped';suite.current_case=null;for(const e of suite.entries){if(e.status==='running')e.status='stopped';else if(e.status==='pending')e.status='not_run';}runs.at(-1).status='stopped';}
     if(m.do==='benchmark-verdict')runs[m.index].verdict=m.pass;
     if(m.do.startsWith('benchmark-'))setTimeout(report,10);

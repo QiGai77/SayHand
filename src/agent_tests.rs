@@ -4101,7 +4101,10 @@ async fn operation_benchmark_runs_the_normal_agent_and_records_steps() {
     let id=r.flight();r.reply(id,Action::Click{x:200,y:200});r.done(true);
     let id=r.flight();r.answers(id,vec![Action::Done]);
     assert_eq!(bench::snapshot()["suite"]["current_case"],1);
-    r.a.advance_benchmark_suite(Instant::now()+Duration::from_secs(1));
+    let settled=Instant::now()+Duration::from_secs(1);
+    r.a.advance_benchmark_suite(settled);
+    assert_eq!(bench::snapshot()["suite"]["auto_pass"],1);
+    r.a.advance_benchmark_suite(settled+Duration::from_secs(1));
     let report=bench::snapshot();
     assert_eq!(report["suite"]["current_case"],2,"next built-in prompt was automatically submitted");
     assert_eq!(report["suite"]["auto_pass"],1);
