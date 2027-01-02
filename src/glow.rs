@@ -137,6 +137,52 @@ pub fn arrow(high: f32, at: (f32, f32)) -> Vec<(f32, f32)> {
     out
 }
 
+/// The executor's single pointer adopts observed native cursor semantics.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CursorShape {
+    #[default]
+    Arrow, Text, SizeWe, SizeNs, SizeNwse, SizeNesw, Move, Cross, Hand,
+}
+
+impl CursorShape {
+    pub fn outline(self, high: f32, at: (f32, f32)) -> Vec<(f32, f32)> {
+        use CursorShape::*;
+        if self == Arrow { return arrow(high, at); }
+        const IBEAM: &[(f32,f32)] = &[(-0.24,-0.46),(0.24,-0.46),(0.24,-0.35),(0.06,-0.35),(0.06,0.35),(0.24,0.35),(0.24,0.46),(-0.24,0.46),(-0.24,0.35),(-0.06,0.35),(-0.06,-0.35),(-0.24,-0.35)];
+        const SIZE: &[(f32,f32)] = &[(-0.48,0.0),(-0.23,-0.23),(-0.23,-0.07),(0.23,-0.07),(0.23,-0.23),(0.48,0.0),(0.23,0.23),(0.23,0.07),(-0.23,0.07),(-0.23,0.23)];
+        const MOVE: &[(f32,f32)] = &[(0.0,-0.48),(0.17,-0.29),(0.07,-0.29),(0.07,-0.07),(0.29,-0.07),(0.29,-0.17),(0.48,0.0),(0.29,0.17),(0.29,0.07),(0.07,0.07),(0.07,0.29),(0.17,0.29),(0.0,0.48),(-0.17,0.29),(-0.07,0.29),(-0.07,0.07),(-0.29,0.07),(-0.29,0.17),(-0.48,0.0),(-0.29,-0.17),(-0.29,-0.07),(-0.07,-0.07),(-0.07,-0.29),(-0.17,-0.29)];
+        const CROSS: &[(f32,f32)] = &[(-0.06,-0.43),(0.06,-0.43),(0.06,-0.06),(0.43,-0.06),(0.43,0.06),(0.06,0.06),(0.06,0.43),(-0.06,0.43),(-0.06,0.06),(-0.43,0.06),(-0.43,-0.06),(-0.06,-0.06)];
+        const HAND: &[(f32,f32)] = &[(-0.06,0.0),(0.06,0.0),(0.10,0.08),(0.10,0.37),(0.23,0.28),(0.34,0.32),(0.45,0.42),(0.54,0.53),(0.51,0.80),(0.39,0.95),(0.08,0.95),(-0.18,0.60),(-0.16,0.47),(-0.06,0.46),(-0.02,0.53),(-0.02,0.10)];
+        let (poly, angle) = match self {
+            Text => (IBEAM, 0.0), SizeWe => (SIZE, 0.0),
+            SizeNs => (SIZE, std::f32::consts::FRAC_PI_2),
+            SizeNwse => (SIZE, std::f32::consts::FRAC_PI_4),
+            SizeNesw => (SIZE, -std::f32::consts::FRAC_PI_4),
+            Move => (MOVE, 0.0), Cross => (CROSS, 0.0), Hand => (HAND, 0.0),
+            Arrow => unreachable!(),
+        };
+        let (sin, cos) = angle.sin_cos();
+        poly.iter().map(|&(x,y)| (at.0 + high*(x*cos-y*sin), at.1 + high*(x*sin+y*cos))).collect()
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn contextual_cursor_shapes() {
+    use CursorShape::*;
+    let at=(200.0,300.0);
+    let shapes=[Arrow,Text,SizeWe,SizeNs,SizeNwse,SizeNesw,Move,Cross,Hand];
+    let outlines: Vec<_>=shapes.iter().map(|s|s.outline(24.0,at)).collect();
+    for poly in &outlines {
+        assert!(poly.len()>=4 && poly.iter().all(|p| p.0.is_finite() && p.1.is_finite()));
+    }
+    for i in 0..outlines.len() { for j in i+1..outlines.len() { assert_ne!(outlines[i],outlines[j]); } }
+    let text=&outlines[1];
+    assert!(polygon(at,text)<0.0); // I-beam centered at the real caret
+    let h=bounds(outlines[2].iter(),0.0); let v=bounds(outlines[3].iter(),0.0);
+    assert!(h[2]-h[0]>h[3]-h[1] && v[3]-v[1]>v[2]-v[0]);
+}
+
 /// Distance from `p` to the edge of a polygon, negative inside.
 pub fn polygon(p: (f32, f32), poly: &[(f32, f32)]) -> f32 {
     let (mut d, mut inside) = (f32::MAX, false);
