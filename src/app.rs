@@ -179,6 +179,11 @@ impl App {
         }
     }
 
+    pub fn benchmark_start(&self, id: usize) -> bool {
+        if self.busy() || crate::operation_benchmark::active() { return false; }
+        self.work.lock().unwrap().as_ref().is_some_and(|tx| tx.send(Ev::Benchmark(id)).is_ok())
+    }
+
     /// What the mouse and keyboard hook has found out.
     pub fn guard(&self, g: GuardEv) {
         let listens = self.face.lock().unwrap().listens();

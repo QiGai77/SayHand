@@ -7,6 +7,7 @@ on:
       - "defaults/operation-profiles/**"
       - "defaults/provider-presets.json"
       - "tools/test_provider_catalog.cjs"
+      - "tools/test_operation_benchmark.cjs"
       - "defaults/settings.toml"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -30,6 +31,12 @@ jobs:
         run: rustup toolchain install stable --profile minimal
       - name: Native Windows compile and resource check
         run: cargo +stable check --locked --all-targets
+      - name: Real task benchmark instrumentation and normal agent routing
+        run: cargo +stable test --locked --bin sayhand operation_benchmark
+      - name: Physical mouse priority and exact return on movement
+        run: |
+          cargo +stable test --locked --bin sayhand pointer_lease::tests
+          cargo +stable test --locked --bin sayhand fast_user_mouse_priority_releases_a_held_button_on_one_pixel
       - name: Workflow memory, GPT labels and full agent routing
         run: cargo +stable test --locked --bin sayhand workflow
       - name: Confirmation parser and queued input
@@ -71,6 +78,18 @@ jobs:
           $env:NODE_PATH = "${{ runner.temp }}/sayhand-ui/node_modules"
           $env:SAYHAND_UI_TEST_OUT = "${{ runner.temp }}/sayhand-ui-evidence"
           node tools/test_provider_catalog.cjs
+      - name: Render and test the real-task benchmark settings with synthetic bridge
+        shell: pwsh
+        run: |
+          $env:NODE_PATH = "${{ runner.temp }}/sayhand-ui/node_modules"
+          $env:SAYHAND_BENCH_UI_OUT = "${{ runner.temp }}/sayhand-bench-evidence"
+          node tools/test_operation_benchmark.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: operation-benchmark-fixture
+          path: ${{ runner.temp }}/sayhand-bench-evidence/*.png
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:

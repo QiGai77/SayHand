@@ -75,6 +75,7 @@ mod wire;
 mod write_along;
 mod workflow;
 mod operation_profiles;
+mod operation_benchmark;
 mod provider_presets;
 mod encode_cache;
 mod work_lanes;

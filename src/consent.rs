@@ -225,7 +225,7 @@ impl Agent {
                 self.deaf_until = Instant::now() + DEAF;
                 say!("■ 已停止");
             }
-            GuardEv::Takeover(touch, at) => self.takes_over(Some((touch, at))),
+            GuardEv::Takeover(touch, at) => { crate::operation_benchmark::intervention(self.task.id); self.takes_over(Some((touch, at))); },
             GuardEv::Close(id) => self.on_close(id),
         }
     }

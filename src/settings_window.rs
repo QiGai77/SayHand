@@ -733,6 +733,33 @@ impl Window {
                 }
             }
             "advanced" => Which::Advanced.open(self.app.clone()),
+            "benchmark-state" if self.which == Which::Advanced => self.say(&json!({"say":"benchmark", "data":crate::operation_benchmark::snapshot()})),
+            "benchmark-start" if self.which == Which::Advanced => {
+                let Some(id) = m["id"].as_u64().and_then(|v|usize::try_from(v).ok()) else {return};
+                if crate::operation_benchmark::case(id).is_none() {return;}
+                if !self.app.busy() && self.app.running() && !crate::operation_benchmark::active() {
+                    // Return the desktop to the real operation model; these windows are not the task target.
+                    for which in Which::BOTH {
+                        let h=which.there().load(Ordering::SeqCst);
+                        if h>0 { let _=unsafe { ShowWindow(HWND(h as *mut _), SW_MINIMIZE) }; }
+                    }
+                    if !self.app.benchmark_start(id) { crate::operation_benchmark::rejected("busy"); }
+                } else { crate::operation_benchmark::rejected("busy"); }
+                self.say(&json!({"say":"benchmark", "data":crate::operation_benchmark::snapshot()}));
+            }
+            "benchmark-stop" if self.which == Which::Advanced && crate::operation_benchmark::active() => {
+                self.app.guard(crate::input_hook::GuardEv::Halt);
+            }
+            "benchmark-verdict" if self.which == Which::Advanced => {
+                if let (Some(i),Some(pass))=(m["index"].as_u64().and_then(|v|usize::try_from(v).ok()),m["pass"].as_bool()) {crate::operation_benchmark::verdict(i,pass);}
+                self.say(&json!({"say":"benchmark", "data":crate::operation_benchmark::snapshot()}));
+            }
+            "benchmark-copy" if self.which == Which::Advanced => {
+                let report=crate::operation_benchmark::snapshot();
+                if let Err(e)=copy(self.hwnd, &serde_json::to_string_pretty(&report).unwrap_or_default()) { complain(&e.message()); }
+                else { self.say(&json!({"say":"benchmark-copied"})); }
+            }
+
             "time" => {
                 let Some(side) = side else { return };
                 self.timing[side as usize] = None;

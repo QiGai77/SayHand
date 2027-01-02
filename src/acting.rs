@@ -156,6 +156,7 @@ impl Agent {
         a.pressed.extend(point);
         self.task.steps.push(Step { flight, point, call, small: target.as_ref().is_some_and(|t| t.small), what: target.map(|t| clip(&t.what, WHAT)), private: action.private(), acts: vec![action.clone()], ..Step::plain(id, &action.describe(), &action.label(), Came::Begun, STARTED) });
         self.announce();
+        if crate::operation_benchmark::active() { crate::operation_benchmark::dispatched(self.task.id, id, flight, action.name()); }
         let _ = self.jobs.send(job);
         self.note_begun(id, flight, &action);
     }
@@ -182,6 +183,9 @@ impl Agent {
             return;
         }
         let Some(mut a) = self.acting.take_if(|a| a.running == Some(o.step)) else { return };
+        crate::operation_benchmark::step(self.task.id, o.step, o.started, o.acted, o.notes.waited.map(|w|w.0), match &o.kind {
+            Kind::Done { .. } => "done", Kind::Stale(_) => "stale", Kind::Covered(_) => "covered", Kind::Aborted { .. } => "aborted", Kind::Failed(_) => "failed",
+        });
         let moved = self.where_it_was(&o);
         let times = self.pressed_here(o.step);
         let by = if self.paused.is_some() { ", because the user took over" } else { "" };
