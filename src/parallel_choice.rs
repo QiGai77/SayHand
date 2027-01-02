@@ -6,22 +6,28 @@ pub enum Mode {
     Default,
     Serial,
     Parallel,
+    Cooperative,
 }
 
 impl Mode {
     pub fn requests(self, configured: usize) -> usize {
-        match self { Self::Default=>configured, Self::Serial=>1, Self::Parallel=>configured.clamp(2,4) }
+        match self { Self::Default=>configured, Self::Serial|Self::Cooperative=>1, Self::Parallel=>configured.clamp(2,4) }
     }
     pub fn checks(self) -> usize {
-        if self == Self::Serial {1} else {crate::work_lanes::MAX_WORKERS}
+        if matches!(self,Self::Serial|Self::Cooperative) {1} else {crate::work_lanes::MAX_WORKERS}
     }
     pub fn name(self) -> &'static str {
-        match self {Self::Default=>"default",Self::Serial=>"serial",Self::Parallel=>"parallel"}
+        match self {Self::Default=>"default",Self::Serial=>"serial",Self::Parallel=>"parallel",Self::Cooperative=>"cooperative"}
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Offer { No, Serial, Ask }
+
+pub fn wants_cooperation(words:&str)->bool {
+    let s=words.to_lowercase();
+    ["三智能体","三个智能体","三角色","three agents","three-role"].iter().any(|w|s.contains(w))
+}
 
 /// A mode answer is not a change to the underlying task instruction.
 pub fn choice_reply(words: &str) -> bool {
@@ -37,7 +43,7 @@ pub fn offer(words: &str) -> Offer {
     let independent=["同时","并行","分别","多个窗口","多任务","parallel","simultaneously","separate windows","independent tasks"].iter().any(|k|s.contains(k));
     let actions=["新建","创建","设计","绘制","生成","计算","统计","制作","整理","分析","保存","检查","排版","模型","公式","布局","透视","create","design","calculate","build","generate","plot","format","save","verify","sheet"].iter().filter(|k|s.contains(**k)).count();
     let long=words.chars().count()>=65 && actions>=3;
-    if (independent && actions>=1) || long {Offer::Ask} else {Offer::No}
+    if wants_cooperation(words) || (independent && actions>=1) || long {Offer::Ask} else {Offer::No}
 }
 
 #[cfg(test)]
@@ -52,5 +58,8 @@ mod tests {
         assert_eq!(Mode::Parallel.requests(20),4);
         assert_eq!(Mode::Serial.checks(),1);
         assert_eq!(Mode::Parallel.checks(),4);
+        assert_eq!(Mode::Cooperative.requests(4),1);
+        assert_eq!(Mode::Cooperative.checks(),1);
+        assert_eq!(offer("使用三个智能体完成任务"),Offer::Ask);
     }
 }

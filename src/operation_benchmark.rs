@@ -90,10 +90,23 @@ fn ms(d: Duration) -> u64 { d.as_millis().min(u64::MAX as u128) as u64 }
 struct Request { id: u64, at_ms: u64, first_action_ms: Option<u64>, total_ms: Option<u64>, status: &'static str }
 #[derive(Serialize)]
 struct Step { id: usize, request: u64, action: String, dispatched_ms: u64, start_ms: Option<u64>, last_input_ms: Option<u64>, finished_ms: Option<u64>, screen_wait_ms: Option<u64>, status: &'static str }
+#[derive(Default,Serialize)]
+struct AdvisorMetrics { launched:u32, returned:u32, accepted:u32, used:u32, response_total_ms:u64, response_max_ms:u64 }
+impl AdvisorMetrics {
+    fn launch(&mut self){self.launched=self.launched.saturating_add(1);}
+    fn returned(&mut self,elapsed:Duration,accepted:bool){
+        let duration=ms(elapsed);
+        self.returned=self.returned.saturating_add(1);
+        self.accepted=self.accepted.saturating_add(u32::from(accepted));
+        self.response_total_ms=self.response_total_ms.saturating_add(duration);
+        self.response_max_ms=self.response_max_ms.max(duration);
+    }
+    fn used(&mut self){self.used=self.used.saturating_add(1);}
+}
 #[derive(Serialize)]
-struct Run { run_id: u64, case: usize, model: String, speed: &'static str, parallel: &'static str, parallel_choice_ms: Option<u64>, suite_id: Option<u64>, artifact_dir: Option<PathBuf>, assessment: Option<verify::Assessment>, #[serde(skip)] claimed: Option<Instant>, #[serde(skip)] task: u64, #[serde(skip)] start: Instant, total_ms: Option<u64>, status: &'static str, verdict: Option<bool>, interventions: u32, requests: Vec<Request>, steps: Vec<Step>, truncated: bool }
+struct Run { run_id: u64, case: usize, model: String, speed: &'static str, parallel: &'static str, parallel_choice_ms: Option<u64>, suite_id: Option<u64>, artifact_dir: Option<PathBuf>, assessment: Option<verify::Assessment>, #[serde(skip)] claimed: Option<Instant>, #[serde(skip)] task: u64, #[serde(skip)] start: Instant, total_ms: Option<u64>, status: &'static str, verdict: Option<bool>, interventions: u32, advisors: [AdvisorMetrics;2], requests: Vec<Request>, steps: Vec<Step>, truncated: bool }
 impl Run {
-    fn new(run_id: u64, case: usize, task: u64, model: String, speed: &'static str) -> Self { Self { run_id, case, model, speed, parallel:"default", parallel_choice_ms:None, suite_id:None, artifact_dir:None, assessment:None, claimed:None, task, start: Instant::now(), total_ms: None, status:"running", verdict:None, interventions:0, requests:vec![], steps:vec![], truncated:false } }
+    fn new(run_id: u64, case: usize, task: u64, model: String, speed: &'static str) -> Self { Self { run_id, case, model, speed, parallel:"default", parallel_choice_ms:None, suite_id:None, artifact_dir:None, assessment:None, claimed:None, task, start: Instant::now(), total_ms: None, status:"running", verdict:None, interventions:0, advisors:Default::default(), requests:vec![], steps:vec![], truncated:false } }
     fn elapsed(&self, t: Instant) -> u64 { ms(t.saturating_duration_since(self.start)) }
 }
 #[derive(Default)]
@@ -236,6 +249,7 @@ impl Book {
             let step_mean = (!steps.is_empty()).then(|| steps.iter().sum::<u64>()/steps.len() as u64);
             let wait_sum = r.steps.iter().filter_map(|s|s.screen_wait_ms).sum::<u64>();
             v["index"]=json!(r.run_id); v["elapsed_ms"]=json!(r.total_ms.unwrap_or_else(|| r.elapsed(Instant::now())));
+            v["advisor_metrics"]=json!({"planner":&r.advisors[0],"reviewer":&r.advisors[1]});
             v["metrics"]=json!({"requests":r.requests.len(),"steps":r.steps.len(),"done_steps":ok,"first_response_ms":r.requests.iter().filter_map(|q| q.first_action_ms.map(|ms| q.at_ms+ms)).min(),"response_p50_ms":percentile(&mut responses,50),"response_p90_ms":percentile(&mut responses,90),"step_p50_ms":percentile(&mut steps,50),"step_p90_ms":percentile(&mut steps,90),"response_mean_ms":response_mean,"step_mean_ms":step_mean,"screen_wait_total_ms":wait_sum}); v
         }).collect();
         let verified=self.runs.iter().filter(|r|r.verdict.is_some()).count();
@@ -299,6 +313,14 @@ pub fn finish(task: u64, status: &'static str) {
     if !active(){return;}
     let mut b=BOOK.lock().unwrap(); b.finish(task,status); sync_active(&b);
 }
+fn advisor_with(task:u64,role:&str,visit:impl FnOnce(&mut AdvisorMetrics)) {
+    if !active(){return;}
+    let idx=match role {"planner"=>0,"reviewer"=>1,_=>return};
+    if let Some(r)=BOOK.lock().unwrap().active(task){visit(&mut r.advisors[idx]);}
+}
+pub fn advisor_started(task:u64,role:&str){advisor_with(task,role,AdvisorMetrics::launch);}
+pub fn advisor_returned(task:u64,role:&str,elapsed:Duration,accepted:bool){advisor_with(task,role,|m|m.returned(elapsed,accepted));}
+pub fn advisor_used(task:u64,role:&str){advisor_with(task,role,AdvisorMetrics::used);}
 pub fn parallel(task:u64,mode:&'static str,elapsed:Duration) {if !active(){return;}if let Some(r)=BOOK.lock().unwrap().active(task){r.parallel=mode;r.parallel_choice_ms=Some(ms(elapsed));}}
 pub fn intervention(task: u64) {if !active(){return;} if let Some(r)=BOOK.lock().unwrap().active(task){r.interventions=r.interventions.saturating_add(1);} }
 pub fn request(task: u64, id:u64) { if !active(){return;} if let Some(r)=BOOK.lock().unwrap().active(task) { if r.requests.len()>=MAX_ROWS {r.truncated=true;return;} let at_ms=r.elapsed(Instant::now()); r.requests.push(Request{id,at_ms,first_action_ms:None,total_ms:None,status:"pending"}); } }
@@ -309,6 +331,21 @@ pub fn step(task:u64,id:usize,started:Option<Instant>,acted:Instant,wait:Option<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn advisor_metrics_are_separate_from_execution_and_verdict(){
+        let mut b=Book::default();assert!(b.start(3,77,"fixture".into(),"fast"));
+        let r=b.active(77).unwrap();
+        r.advisors[0].launch();r.advisors[0].returned(Duration::from_millis(300),true);r.advisors[0].used();
+        r.advisors[1].launch();r.advisors[1].returned(Duration::from_millis(550),false);
+        let j=b.snapshot();
+        let r=&j["runs"][0];
+        assert_eq!(r["advisor_metrics"]["planner"]["used"],1);
+        assert_eq!(r["advisor_metrics"]["reviewer"]["accepted"],0);
+        assert_eq!(r["advisor_metrics"]["reviewer"]["response_total_ms"],550);
+        assert_eq!(r["metrics"]["requests"],0);
+        assert!(r["verdict"].is_null());
+    }
+
     #[test] fn run_does_not_claim_success_and_is_task_bound() {let mut b=Book::default();assert!(b.start(6,44,"fixture".into(),"fast"));assert!(!b.start(7,45,"other".into(),"fast"));assert!(b.active(45).is_none());b.finish(45,"claimed_done");assert!(b.active(44).is_some());b.finish(44,"claimed_done");let j=b.snapshot();assert_eq!(j["runs"][0]["status"],"claimed_done");assert!(j["runs"][0]["verdict"].is_null());assert!(j["runs"][0]["metrics"]["response_p90_ms"].is_null());assert!(b.start(7,45,"other".into(),"slow"));}
     #[test] fn limits_and_unknown_cases() {let mut b=Book::default();assert!(!b.start(99,1,"m".into(),"fast"));for i in 0..(MAX_HISTORY+2) {assert!(b.start(1,i as u64,"m".into(),"fast"));b.finish(i as u64,"stopped");}assert_eq!(b.runs.len(),MAX_HISTORY);assert_eq!(b.runs.first().unwrap().task,2);assert_eq!(b.runs.first().unwrap().run_id,3);}
     fn add_done_step(r:&mut Run) {

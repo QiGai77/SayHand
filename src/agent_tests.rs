@@ -46,6 +46,8 @@ fn rig(name: &str) -> Rig {
     cfg.model.max_parallel = 3;
     // Existing protocol fixtures are independent of optional app playbooks.
     cfg.model.operation_profiles = false;
+    // Existing fixtures exercise the old target-check selection unless testing roles.
+    cfg.model.three_role_cooperation = false;
     let log = Log::open(&dir, true).unwrap();
     let ledger = Ledger::open(&dir.join("costs.jsonl"), Budget { daily_usd: 1.0, total_usd: 0.0 }, Default::default()).unwrap();
     let key = Key::fake("test");
@@ -4156,4 +4158,124 @@ async fn operation_skills_user_added_and_disabled_skill_changes_the_real_prompt(
     let first=tokio::time::timeout(Duration::from_secs(5),q.recv()).await.unwrap().unwrap();let text=texts(&first);
     assert!(text.contains("Use fixture modeling hint only")&&!text.contains("Blender 建模指南"),"{text}");
     let next=tokio::time::timeout(Duration::from_secs(5),q.recv()).await.unwrap().unwrap();assert!(!texts(&next).contains("[Active operation skills]"));
+}
+
+#[tokio::test]
+async fn cooperation_selection_and_actor_do_not_wait_for_advisors() {
+    use crate::cooperation::Role;
+    use crate::parallel_choice::Mode;
+    assert!(Config::default().model.three_role_cooperation);
+    let mut r=rig("three-role-actor");
+    r.a.cfg.model.three_role_cooperation=true;
+    let words="同时新建两张 Excel 工作表并检查结果";
+    r.a.task.heard=words.into();r.a.task.engaged=true;
+    assert!(r.a.offer_parallel(words,true));
+    assert!(r.a.confirm.as_ref().unwrap().cooperative);
+    assert!(r.a.flights.is_empty()&&!r.a.cooperation.active(Role::Planner));
+    r.a.on_guard(GuardEv::Confirm);
+    assert_eq!(r.a.task.parallel,Mode::Cooperative);
+    assert_eq!(r.a.request_limit(),1);
+    assert!(r.a.cooperation.active(Role::Planner),"planner is actually in flight; actor has already started its own request");
+    let flight=r.flight();
+    r.reply(flight,Action::Click{x:200,y:200});
+    assert_eq!(r.presses(),["click(200, 200)"],"one normal executor action may be dispatched without waiting for the planner");
+    assert!(r.a.cooperation.active(Role::Planner));
+    r.done(true);
+    assert!(r.a.cooperation.active(Role::Reviewer),"review begins only after a real execution outcome");
+    assert_eq!(r.a.cooperation_outcome.map(|v|v.2),Some(1));
+    assert!(r.a.flights.values().filter(|f|!f.used).count()<=1);
+    r.a.stop_task("test");
+    assert!(!r.a.cooperation.active(Role::Planner)&&!r.a.cooperation.active(Role::Reviewer));
+    assert_eq!(r.a.task.parallel,Mode::Default);
+}
+
+#[tokio::test(flavor="multi_thread",worker_threads=4)]
+async fn cooperation_real_actor_dispatch_precedes_planner_reply_and_next_prompt_uses_plan(){
+    use crate::cooperation::Role;
+    use std::sync::atomic::{AtomicBool,AtomicUsize};
+    let release=Arc::new(AtomicBool::new(false));
+    let actor_calls=Arc::new(AtomicUsize::new(0));
+    let (rtx,mut requests)=mpsc::unbounded_channel::<Value>();
+    let (gate,calls)=(release.clone(),actor_calls.clone());
+    let url=crate::chatgpt::tests::server(move|raw|{
+        let (_,body)=raw.split_once("\r\n\r\n").unwrap();
+        let q:Value=serde_json::from_str(body).unwrap();
+        let _=rtx.send(q.clone());
+        if q.get("tools").is_none(){
+            // Planner cannot reply until an actual actor Job has reached the
+            // test's single executor queue. Bound the fixture gate on failure.
+            if q["instructions"].as_str().is_some_and(|s|s.contains("tactical planner")){
+                let end=Instant::now()+Duration::from_secs(6);
+                while !gate.load(Ordering::SeqCst)&&Instant::now()<end{std::thread::sleep(Duration::from_millis(5));}
+                if !gate.load(Ordering::SeqCst){return (503,"planner gate timed out".into());}
+            }
+            let events=[
+                json!({"type":"response.output_text.delta","delta":json!({"advice":"Safely inspect workbook formula status","correct":false}).to_string()}),
+                json!({"type":"response.completed","response":{"usage":{"input_tokens":20,"output_tokens":5}}}),
+            ];
+            return (200,events.iter().map(|e|format!("data: {e}\n\n")).collect());
+        }
+        let n=calls.fetch_add(1,Ordering::SeqCst);
+        let events=if n==0{stream(&[(ACT,json!({"steps":[{"do":"click","x":200,"y":200}]}))],60)}else{stream(&[("wait",json!({"for":"user"}))],60)};
+        (200,events.iter().map(|(_,e)|format!("data: {e}\n\n")).collect())
+    }).await;
+    let mut r=rig("three-role-real-wire");
+    r.a.cfg.provider.second_look=false;
+    r.a.cfg.model.three_role_cooperation=true;
+    r.with_model(url,None);
+    let words="同时新建两张 Excel 工作表并检查结果";
+    r.a.task.heard=words.into();r.a.task.engaged=true;
+    assert!(r.a.offer_parallel(words,true));
+    r.a.on_guard(GuardEv::Confirm);
+    let action=tokio::time::timeout(Duration::from_secs(5),async{
+        loop{
+            let e=r._ev.recv().await.unwrap();
+            if matches!(e,Ev::Model(..)|Ev::Advice(..)){r.a.on(e);}
+            let pressed=r.presses();
+            if !pressed.is_empty(){break pressed;}
+        }
+    }).await.expect("the actor must dispatch before gated planner responds");
+    assert_eq!(action.len(),1);assert!(action[0].starts_with("click("));
+    assert!(r.a.cooperation.active(Role::Planner));assert!(!release.load(Ordering::SeqCst));
+    release.store(true,Ordering::SeqCst);
+    tokio::time::timeout(Duration::from_secs(5),async{
+        loop{
+            let e=r._ev.recv().await.unwrap();
+            let planner=matches!(&e,Ev::Advice(t,Some(_)) if t.role==Role::Planner);
+            if matches!(e,Ev::Model(..)|Ev::Advice(..)){r.a.on(e);}
+            if planner{break;}
+        }
+    }).await.expect("real planner reply");
+    // The successful actor step changes the frame and progress. A fresh
+    // executor request must receive the previous semantic suggestion.
+    r.a.store.push(flat(1920,1080,210));
+    r.done(true);
+    let next=tokio::time::timeout(Duration::from_secs(5),async{
+        loop{
+            let q=requests.recv().await.unwrap();
+            if q.get("tools").is_some()&&texts(&q).contains("Safely inspect workbook formula status"){break q;}
+        }
+    }).await.expect("planner suggestion in the next real executor prompt");
+    assert!(texts(&next).contains("based_on_previous_successful_actions"));
+    assert!(r.presses().is_empty(),"advisor reply itself never dispatched an action");
+    assert!(r.a.cooperation.active(Role::Reviewer));
+    r.a.stop_task("test");
+}
+
+#[tokio::test]
+async fn cooperation_decline_or_small_task_never_pays_for_advisors(){
+    use crate::cooperation::Role;
+    use crate::parallel_choice::Mode;
+    let mut r=rig("three-role-decline");
+    r.a.cfg.model.three_role_cooperation=true;
+    assert!(!r.a.offer_parallel("打开计算器",true),"ordinary task has no extra paid request");
+    let words="同时新建两张 Excel 工作表并检查结果";
+    r.a.task.heard=words.into();r.a.task.engaged=true;
+    assert!(r.a.offer_parallel(words,true));
+    assert!(r.a.confirm.as_ref().unwrap().cooperative);
+    r.a.on_guard(GuardEv::Refuse);
+    assert_eq!(r.a.task.parallel,Mode::Serial);
+    assert!(!r.a.cooperation.active(Role::Planner)&&!r.a.cooperation.active(Role::Reviewer));
+    assert!(!r.a.flights.is_empty(),"refusal continues with ordinary executor");
+    r.a.stop_task("test");
 }

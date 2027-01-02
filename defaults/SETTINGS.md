@@ -64,6 +64,8 @@ Custom instructions are in `preferences.txt`, which can be changed with any text
 
 ### [model]
 
+- `three_role_cooperation` (true): replaces the ordinary parallel-preparation confirmation for complex tasks with a three-role cooperation offer. Explicitly request “three agents” to get this offer for a single task without changing the setting. Confirm to enable: the sole executor keeps the existing native-input queue; planner and reviewer send separate, read-only suggestions to the same configured model using the executor's immutable screen image. No advisor can click, type, authorize a step or block waiting for a reply. Each role is limited to 8 extra model calls per task, one in flight, normally no more than once every 4 seconds; an actual failure may trigger the reviewer earlier. The regular ledger reserves and accounts for those calls. Reviewer advice expires on any change to task, input generation, progress, foreground or sampled frame. A coordinate-free planner suggestion may survive at most two successful actions on the same task/window, if no error or user instruction intervenes; the executor verifies every control on its fresh frame. Advice is optional and may arrive too late; the mode is not a measured speed guarantee. Decline or let the offer expire for normal serial operation.
+
 - `operation_profiles` (true): enable compact built-in Windows and specialist Blender/KiCad playbooks, selected locally from the foreground program or the user's requested app. False disables them; existing confirmations and input checks remain.
 
 - `provider` (`"openai"`): which model works. `openai`, `deepseek`, or the name of a custom `[provider.<name>]`.

@@ -47,7 +47,7 @@ const fn choice(section: &'static str, key: &'static str, words: &'static [&'sta
 }
 
 /// The values that count for all models. Their defaults are those of defaults/settings.toml.
-static ALL: [Setting; 16] = [
+static ALL: [Setting; 17] = [
     number("live", "respond_ms", [200.0, 3000.0, 100.0], [200.0, 10_000.0], |c| c.live.respond_ms as f64),
     number_or_never("live", "ask_every_ms", [500.0, 10_000.0, 500.0], [500.0, 60_000.0], |c| c.live.ask_every_ms as f64),
     number("screen", "quiet_ms", [0.0, 1000.0, 100.0], [0.0, 10_000.0], |c| c.screen.quiet_ms as f64),
@@ -62,6 +62,7 @@ static ALL: [Setting; 16] = [
     switch("mouse", "pinpoint", |c| c.mouse.pinpoint),
     switch("session", "ask_first", |c| c.session.ask_first),
     switch("app", "input_prediction", |c| c.app.input_prediction),
+    switch("model", "three_role_cooperation", |c| c.model.three_role_cooperation),
     number_or_never("model", "look_back_s", [10.0, 60.0, 5.0], [10.0, 60.0], |c| c.model.look_back_s as f64),
     number("model", "look_back_per_s", [2.0, 15.0, 1.0], [1.0, 30.0], |c| c.model.look_back_per_s as f64),
 ];
