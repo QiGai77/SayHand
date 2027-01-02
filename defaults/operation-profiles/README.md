@@ -22,3 +22,26 @@ The same current-screen checks and configured confirmations still apply. A recog
   - KiCad: a fresh low-voltage LED board with connector, resistor and LED; verify actual pin/net mapping, board outline, ERC, DRC, unconnected count and native project save.
 
 These are planned acceptance tasks, not benchmarks already performed.
+
+### Screen-change hot path
+
+The frame-difference and motion-history hot paths use exact-equivalent kernels. On x86-64 with AVX2, four sampled BGRA pixels are compared per 32-byte load; non-AVX2 machines and partial edge blocks use scalar comparison. Masked 8×8 cells, every-other-pixel sampling, RGB difference threshold (>24), alpha exclusion, tile/cell counts and all existing settle/drift thresholds stay unchanged. Identical immutable pixel buffers skip scanning. Motion history uses one bounded first/last/count accumulator per tile instead of a dynamic vector of times per tile, with unchanged display-switch, time-span and recency rules. No extra inference, requests or changes to target safety.
+
+Offline CPU benchmark (Rust 1.101.0, optimized build, Linux Intel Xeon Platinum 8573C, AVX2, synthetic data, serial run; median over seven rounds):
+
+| Hot path | Previous | Optimized | Speedup |
+| --- | ---: | ---: | ---: |
+| Masked 2560×1600 frame tile counts, 32 frames/round | 6.074 ms/frame | 1.201 ms/frame | 5.06× |
+| Motion history, 1,000 tiles and 24 observations, 500 calls/round | 228.55 µs/call | 71.47 µs/call | 3.20× |
+
+All benchmark count arrays and motion flags are identical to the reference implementations. This measures CPU stages, not full Windows task latency, model reasoning, or network throughput. Reproduce without an account or GUI:
+
+```bash
+rustc --edition=2024 --test -O src/frame_diff.rs -o frame-diff-test
+./frame-diff-test --test-threads=1
+./frame-diff-test --ignored --nocapture --test-threads=1
+```
+
+Windows regression also runs the existing frame-settle/drift tests. Keep the real-task A/B acceptance gates above; model selection, gateway latency, display timing and target verification still affect end-to-end speed.
+
+The full frame module and new kernels also passed 24 host regression tests (21 existing frame tests plus 3 parity/boundary tests), with two optional benchmark tests run separately.

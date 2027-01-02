@@ -31,6 +31,7 @@ mod film_pick;
 mod film_sheet;
 mod film_store;
 mod frame;
+mod frame_diff;
 mod frame_history;
 mod hearing;
 mod input;

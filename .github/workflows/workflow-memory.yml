@@ -34,6 +34,10 @@ jobs:
         run: cargo +stable test --locked --bin sayhand workflow
       - name: Exact-frame encoding cache
         run: cargo +stable test --locked --bin sayhand encode_cache
+      - name: Exact sampled frame-difference parity
+        run: cargo +stable test --locked --bin sayhand frame_diff::tests
+      - name: Screen motion, drift and settle regression
+        run: cargo +stable test --locked --bin sayhand frame::tests
       - name: Existing Fast animation and native input safety
         run: cargo +stable test --locked --bin sayhand fast_visual_travel
       - name: Fast exact input and focus regression
