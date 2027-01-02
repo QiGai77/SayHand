@@ -187,19 +187,6 @@ impl Tip {
         }
     }
 
-    /// A transient, non-interactive keyboard halo. Separate from the executor
-    /// pointer and the four verification lanes. Only character counts are shown.
-    pub fn keyboard_feedback(&self, at: (i32,i32), count: Option<(usize,usize)>) {
-        let Some(w) = &self.workers else { return };
-        let lane = w.overlay.lane(crate::work_lanes::MAX_WORKERS as u8 + 1);
-        lane.tag(Some(match count { Some((done,total)) => format!("{} {done}/{total}", crate::ui::t("正在输入", "Typing")), None => crate::ui::t("键盘操作", "Keyboard").into() }));
-        lane.at(at.0, at.1);
-        lane.press();
-    }
-    pub fn clear_keyboard_feedback(&self) {
-        if let Some(w) = &self.workers { w.overlay.lane(crate::work_lanes::MAX_WORKERS as u8 + 1).clear(); }
-    }
-
     pub fn retain_workers(&self, keep: impl FnMut(Key) -> bool) {
         let Some(w) = &self.workers else { return };
         let mut b = w.book.lock().unwrap();
@@ -270,7 +257,6 @@ impl Tip {
     }
 
     pub fn leave(&self) {
-        self.clear_keyboard_feedback();
         {
             let mut n = self.now.lock().unwrap();
             (n.since, n.stays) = (None, false);
@@ -862,7 +848,7 @@ impl Lanes {
                         continue;
                     }
                     // Labels survive a return. Release inactive windows and their DIBs.
-                    if !l.placed && (l.tag.is_none() || i == crate::work_lanes::MAX_WORKERS as u8 + 1) { continue }
+                    if !l.placed && l.tag.is_none() { continue }
                 }
                 self.all.insert(i, l);
             }

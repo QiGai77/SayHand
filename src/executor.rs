@@ -1287,10 +1287,9 @@ impl Executor {
         // what is held already stays as it is
         let keys: Vec<u16> = c.keys.into_iter().filter(|k| !self.grip.keys.contains(k)).collect();
         self.allowed(&keys)?;
-        for (i, &k) in keys.iter().enumerate() {
+        for &k in &keys {
             self.last_press = Instant::now();
             Self::sent(self.body.key(k, true))?;
-            if !self.practice && i==0 { self.tip.keyboard_feedback(self.body.typing_position(), None); }
             nap(KEY / 3);
         }
         nap(KEY);
@@ -1345,10 +1344,7 @@ impl Executor {
             && self.body.blender_foreground(front);
         let gap = if self.search || native_decimal { self.letter.max(12) } else { self.letter };
         let all: Vec<char> = text.replace("\r\n", "\n").chars().collect();
-        let total = all.len();
-        let mut drawn = Instant::now();
-        let mut shown = false;
-        let r = (|| {
+        {
             for (i, &c) in all.iter().enumerate() {
                 if native_decimal && (self.body.foreground() != front || self.body.modifiers_held()
                     || self.lease.just_used(AFTER_A_TOUCH, AFTER_A_KEY)) {
@@ -1367,16 +1363,10 @@ impl Executor {
                     c => c.encode_utf16(&mut [0; 2]).iter().all(|&u| self.body.unicode(u)),
                 };
                 Self::sent(ok)?;
-                if !self.practice && (!shown || i+1==total || drawn.elapsed() >= Duration::from_millis(50)) {
-                    self.tip.keyboard_feedback(self.body.typing_position(), Some((i+1,total)));
-                    shown = true; drawn = Instant::now();
-                }
                 nap(gap);
             }
             Ok(())
-        })();
-        if r.is_err() { self.tip.clear_keyboard_feedback(); }
-        r
+        }
     }
 }
 
