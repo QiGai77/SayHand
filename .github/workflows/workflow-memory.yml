@@ -78,6 +78,11 @@ jobs:
         run: cargo +stable test --locked --bin sayhand cooperation
       - name: Built-in operation playbook routing and wire integration
         run: cargo +stable test --locked --bin sayhand operation_profiles
+      - name: Blender decimal native key regression and ordinary Unicode isolation
+        run: |
+          cargo +stable test --locked --bin sayhand blender_decimal_native_not_unicode
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable test --locked --bin sayhand contextual_cursor
       - name: Original two pointer settings
         run: cargo +stable test --locked --bin sayhand fast_modes_ui
       - name: Provider catalog layout preference persistence

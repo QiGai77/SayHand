@@ -5,7 +5,7 @@
 //! beside it that says what it does.
 use crate::annotate::{Draw, Rgb};
 use crate::annotate_window::{D2, Dib, Pill};
-use crate::glow::{self, Neon};
+use crate::glow::{self, Neon, CursorShape};
 use crate::work_lanes::{Book, Key};
 use std::collections::{HashMap, VecDeque};
 use anyhow::{Context, Result};
@@ -21,6 +21,7 @@ use windows::core::w;
 
 pub trait Pointer: Send + Sync {
     fn at(&self, x: i32, y: i32);
+    fn shape(&self, _shape: CursorShape) {}
     /// Show that something is being clicked here.
     fn press(&self);
     /// It flies there and is the ball that writes a text from then on, which is drawn elsewhere.
@@ -157,6 +158,7 @@ struct Place {
     used: Option<Instant>,
     since: Option<Instant>,
     stays: bool,
+    shape: CursorShape,
 }
 
 impl Default for Tip {
@@ -185,19 +187,6 @@ impl Tip {
             lane.stay();
             lane.at(at.0, at.1);
         }
-    }
-
-    /// A transient, non-interactive keyboard halo. Separate from the executor
-    /// pointer and the four verification lanes. Only character counts are shown.
-    pub fn keyboard_feedback(&self, at: (i32,i32), count: Option<(usize,usize)>) {
-        let Some(w) = &self.workers else { return };
-        let lane = w.overlay.lane(crate::work_lanes::MAX_WORKERS as u8 + 1);
-        lane.tag(Some(match count { Some((done,total)) => format!("{} {done}/{total}", crate::ui::t("正在输入", "Typing")), None => crate::ui::t("键盘操作", "Keyboard").into() }));
-        lane.at(at.0, at.1);
-        lane.press();
-    }
-    pub fn clear_keyboard_feedback(&self) {
-        if let Some(w) = &self.workers { w.overlay.lane(crate::work_lanes::MAX_WORKERS as u8 + 1).clear(); }
     }
 
     pub fn retain_workers(&self, keep: impl FnMut(Key) -> bool) {
@@ -260,6 +249,17 @@ impl Tip {
         }
     }
 
+    pub fn shape(&self, shape: CursorShape) {
+        let mut n=self.now.lock().unwrap();
+        if n.shape != shape { n.shape=shape; self.pointer.shape(shape); }
+    }
+
+    /// Reposition only this same visual pointer to an observed native text caret.
+    pub fn text_at(&self, at: (i32,i32)) {
+        if self.get() != Some(at) { self.at(at.0,at.1); }
+        self.shape(CursorShape::Text);
+    }
+
     pub fn press(&self) {
         self.pointer.press();
     }
@@ -270,7 +270,6 @@ impl Tip {
     }
 
     pub fn leave(&self) {
-        self.clear_keyboard_feedback();
         {
             let mut n = self.now.lock().unwrap();
             (n.since, n.stays) = (None, false);
@@ -301,6 +300,7 @@ pub fn way_in(to: (i32, i32), on: [i32; 4]) -> (i32, i32) {
 /// Each command is for one of the pointers, by its number; the first one is 0.
 enum Cmd {
     At(u8, i32, i32),
+    Shape(u8, CursorShape),
     Press(u8),
     Stay(u8),
     Leave(u8),
@@ -327,6 +327,7 @@ impl Pointer for Overlay {
     fn at(&self, x: i32, y: i32) {
         let _ = self.0.send(Cmd::At(self.1, x, y));
     }
+    fn shape(&self, shape: CursorShape) { let _ = self.0.send(Cmd::Shape(self.1, shape)); }
     fn press(&self) {
         let _ = self.0.send(Cmd::Press(self.1));
     }
@@ -557,7 +558,7 @@ fn serve(mut w: Window, mut pill: Option<Pill>, stop: StopButton, rest: Duration
                 Cmd::Stay(0) => (stays, leave) = (true, false),
                 Cmd::Leave(0) => (stays, leave) = (false, true),
                 // the dark pointer is only ever one, and says nothing
-                Cmd::At(..) | Cmd::Press(_) | Cmd::Stay(_) | Cmd::Leave(_) | Cmd::Tag(..) | Cmd::Clear(_) => {}
+                Cmd::At(..) | Cmd::Press(_) | Cmd::Stay(_) | Cmd::Leave(_) | Cmd::Tag(..) | Cmd::Clear(_) | Cmd::Shape(..) => {}
                 Cmd::Bar(b) => {
                     if let Some(p) = &mut pill {
                         stop.set(p.put(b.as_ref(), born.elapsed()));
@@ -717,6 +718,7 @@ struct Words {
 struct Lane {
     pane: Pane,
     neon: Neon,
+    shape: CursorShape,
     at: (i32, i32),
     /// Where it was put lately, the newest last.
     way: VecDeque<(Instant, (f32, f32))>,
@@ -734,7 +736,7 @@ struct Lane {
 
 impl Lane {
     fn new(neon: Neon) -> Result<Self> {
-        Ok(Self { pane: Pane::new()?, neon, at: (0, 0), way: VecDeque::new(), ripple: None, leaving: None, busy: Instant::now(), stays: false, tag: None, words: None, still: false, placed: false })
+        Ok(Self { pane: Pane::new()?, neon, shape: CursorShape::Arrow, at: (0, 0), way: VecDeque::new(), ripple: None, leaving: None, busy: Instant::now(), stays: false, tag: None, words: None, still: false, placed: false })
     }
 
     /// Something of it moves by itself.
@@ -797,6 +799,9 @@ impl Lanes {
                                 l.way.pop_front();
                             }
                         }
+                    }
+                    Cmd::Shape(i,shape) => {
+                        if let Some(l)=self.lane(i) { l.shape=shape; l.still=false; }
                     }
                     Cmd::Press(i) => {
                         if let Some(l) = self.lane(i) {
@@ -862,7 +867,7 @@ impl Lanes {
                         continue;
                     }
                     // Labels survive a return. Release inactive windows and their DIBs.
-                    if !l.placed && (l.tag.is_none() || i == crate::work_lanes::MAX_WORKERS as u8 + 1) { continue }
+                    if !l.placed && l.tag.is_none() { continue }
                 }
                 self.all.insert(i, l);
             }
@@ -895,7 +900,7 @@ impl Lanes {
         let hot = (l.at.0 as f32, l.at.1 as f32);
         // a click presses it down a little
         let press = wave.map_or(1.0, |w| if w < 0.18 { 0.88 } else { 1.0 });
-        let body = glow::arrow(high * press, hot);
+        let body = l.shape.outline(high * press, hot);
         let tail = if l.leaving.is_some() { vec![] } else { l.tail(now, scale) };
         let shot = glow::Shot { body: &body, hot, high, tail: &tail, wave, fade };
         let mut e = glow::extent(&shot, &l.neon);
@@ -1014,6 +1019,26 @@ mod tests {
         assert_eq!((tip.get(), tip.last()), (None, Some((5, 6))));
         let l = Leaving(Instant::now() - LEAVING, (10, 10), (-20, 10));
         assert_eq!(l.now(), (1.0, (-20, 10)));
+    }
+
+    #[test]
+    fn contextual_cursor_reuses_primary_pointer() {
+        #[derive(Clone, Default)]
+        struct Record(Arc<Mutex<Vec<String>>>);
+        impl Pointer for Record {
+            fn at(&self,x:i32,y:i32){self.0.lock().unwrap().push(format!("at {x},{y}"));}
+            fn shape(&self,shape:CursorShape){self.0.lock().unwrap().push(format!("{shape:?}"));}
+            fn press(&self){self.0.lock().unwrap().push("press".into());}
+        }
+        let record=Record::default();
+        let tip=Tip::new(record.clone(),Duration::MAX);
+        tip.at(10,20);
+        tip.shape(CursorShape::SizeWe);
+        tip.shape(CursorShape::SizeWe);
+        tip.text_at((50,60));
+        tip.text_at((51,60));
+        tip.shape(CursorShape::Arrow);
+        assert_eq!(*record.0.lock().unwrap(), ["at 10,20","SizeWe","at 50,60","Text","at 51,60","Arrow"]);
     }
 
     #[test]

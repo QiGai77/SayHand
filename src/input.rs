@@ -31,8 +31,10 @@ pub trait InputSink: Send {
     fn wheel(&mut self, delta: i32) -> bool;
     /// Identity of the window that would receive keys now.
     fn foreground(&self) -> u64;
-    /// Screen position of the focused caret (when exposed by Windows).
-    fn typing_position(&self) -> (i32, i32) { self.cursor() }
+    /// True only for a verified local Blender foreground window.
+    fn blender_foreground(&self, _expected: u64) -> bool { false }
+    fn cursor_shape(&self) -> crate::glow::CursorShape { crate::glow::CursorShape::Arrow }
+    fn text_caret(&self, _expected: u64) -> Option<(i32,i32)> { None }
     /// Let go of everything still held down, except these.
     fn release_but(&mut self, keys: &[u16], button: Option<Button>);
     /// The window in front runs as administrator and we do not: Windows would drop our input without any error.
@@ -243,19 +245,36 @@ fn normalized(v: i32, origin: i32, size: i32) -> i32 {
 }
 
 impl InputSink for RealInput {
-    fn typing_position(&self) -> (i32,i32) {
+    fn cursor_shape(&self) -> crate::glow::CursorShape {
+        use crate::glow::CursorShape::*;
+        use windows::Win32::UI::WindowsAndMessaging::*;
+        static STOCK: std::sync::OnceLock<Vec<(usize, crate::glow::CursorShape)>> = std::sync::OnceLock::new();
+        let stock = STOCK.get_or_init(|| {
+            [(IDC_IBEAM,Text),(IDC_SIZEWE,SizeWe),(IDC_SIZENS,SizeNs),
+             (IDC_SIZENWSE,SizeNwse),(IDC_SIZENESW,SizeNesw),(IDC_SIZEALL,Move),
+             (IDC_CROSS,Cross),(IDC_HAND,Hand)].into_iter().filter_map(|(id,shape)|
+                unsafe { LoadCursorW(None,id).ok() }.map(|c|(c.0 as usize,shape))).collect()
+        });
+        let mut info = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() };
+        if unsafe { GetCursorInfo(&mut info) }.is_err() || info.flags != CURSOR_SHOWING { return Arrow; }
+        stock.iter().find(|(cursor,_)| *cursor == info.hCursor.0 as usize).map(|(_,shape)| *shape).unwrap_or(Arrow)
+    }
+
+    fn text_caret(&self, expected: u64) -> Option<(i32,i32)> {
         use windows::Win32::Graphics::Gdi::ClientToScreen;
-        use windows::Win32::UI::WindowsAndMessaging::{GetGUIThreadInfo, GUITHREADINFO};
+        use windows::Win32::UI::WindowsAndMessaging::{GetGUIThreadInfo, GUITHREADINFO, GetWindowRect};
         unsafe {
             let front = GetForegroundWindow();
-            let thread = GetWindowThreadProcessId(front, None);
-            let mut info = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
-            if thread != 0 && GetGUIThreadInfo(thread, &mut info).is_ok() && info.hwndCaret != HWND::default() {
-                let mut at = POINT {x:info.rcCaret.right, y:info.rcCaret.bottom};
-                if ClientToScreen(info.hwndCaret, &mut at).as_bool() && GetForegroundWindow()==front { return (at.x,at.y); }
-            }
+            if expected == 0 || front.0 as u64 != expected { return None; }
+            let thread = GetWindowThreadProcessId(front,None);
+            let mut info = GUITHREADINFO { cbSize:size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+            if thread == 0 || GetGUIThreadInfo(thread,&mut info).is_err() || info.hwndCaret == HWND::default() { return None; }
+            let mut at = POINT { x: info.rcCaret.right, y: info.rcCaret.top+(info.rcCaret.bottom-info.rcCaret.top)/2 };
+            if !ClientToScreen(info.hwndCaret,&mut at).as_bool() || GetForegroundWindow()!=front { return None; }
+            let mut rect=windows::Win32::Foundation::RECT::default();
+            if GetWindowRect(front,&mut rect).is_err() || !(rect.left..rect.right).contains(&at.x) || !(rect.top..rect.bottom).contains(&at.y) {return None;}
+            Some((at.x,at.y))
         }
-        self.cursor()
     }
 
     fn cursor(&self) -> (i32, i32) {
@@ -316,6 +335,10 @@ impl InputSink for RealInput {
 
     fn foreground(&self) -> u64 {
         real_foreground()
+    }
+
+    fn blender_foreground(&self, expected: u64) -> bool {
+        real_app_stem(expected).as_deref() == Some("blender")
     }
 
     fn out_of_reach(&self) -> bool {

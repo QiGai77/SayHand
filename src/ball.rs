@@ -7,7 +7,7 @@
 use crate::annotate::{COMES, Draw, Measure, Rgb};
 use crate::annotate_window::{D2, Dib};
 use crate::ease::curve;
-use crate::glow::{self, Neon};
+use crate::glow::{self, Neon, CursorShape};
 use crate::key::Safe;
 use crate::overlay::{Bar, Pointer, Press, StopButton, free_part, scaling};
 use crate::trouble::Trouble;
@@ -981,6 +981,7 @@ struct Flight {
     plain: Option<(f32, f32)>,
     /// How it looks out of the ball; None: dark, with a light edge, as it always was.
     neon: Option<Neon>,
+    shape: CursorShape,
 }
 
 impl Flight {
@@ -989,7 +990,7 @@ impl Flight {
         // the window with our marks goes right under the one of this class
         let glass = Glass::new(w!("sayhand pointer"))?;
         let gloss = Picture::read(include_bytes!("../assets/pen.png"), (2.0 * (FRAME + 2.0 * ROOM)) as usize)?;
-        Ok(Self { glass, at: None, way: VecDeque::new(), off: (now, (0.0, 0.0), 0.0, CATCH_UP), lent: None, leaving: None, tapped: None, busy: now, stays: false, rest, high, k: 1.0, gloss, dot: Glide::new(0.0, OPENS, SOFTLY), plain: None, neon: Some(Neon::default()) })
+        Ok(Self { glass, at: None, way: VecDeque::new(), off: (now, (0.0, 0.0), 0.0, CATCH_UP), lent: None, leaving: None, tapped: None, busy: now, stays: false, rest, high, k: 1.0, gloss, dot: Glide::new(0.0, OPENS, SOFTLY), plain: None, neon: Some(Neon::default()), shape: CursorShape::Arrow })
     }
 
     /// So high (units) from now on, on a screen with this scaling.
@@ -1187,6 +1188,9 @@ impl Flight {
             let (r, (sin, cos)) = ((r + (DOT - r) * round) * h, (i as f32 * 5.0).to_radians().sin_cos());
             (mid.0 + r * cos, mid.1 + r * sin)
         }).collect();
+        let corners = if self.neon.is_some() && t == 0.0 && self.shape != CursorShape::Arrow {
+            self.shape.outline(h, at)
+        } else { corners };
         // nothing of the stripe is seen before the pointer is nearly a dot
         let thick = DOT * h * ((round - 0.4) / 0.6).max(0.0);
         let mut gone = 0.0;
@@ -1254,6 +1258,7 @@ impl Flight {
 
 enum Cmd {
     At(i32, i32),
+    Shape(CursorShape),
     Lend(i32, i32),
     Back(i32, i32),
     Press,
@@ -1287,6 +1292,7 @@ impl Pointer for Ball {
     fn at(&self, x: i32, y: i32) {
         let _ = self.0.send(Cmd::At(x, y));
     }
+    fn shape(&self, shape: CursorShape) { let _ = self.0.send(Cmd::Shape(shape)); }
     fn press(&self) {
         let _ = self.0.send(Cmd::Press);
     }
@@ -1610,6 +1616,7 @@ impl Stage {
                 self.flight.lend(x, y, self.home(now));
             }
             Cmd::Back(x, y) => self.flight.back(x, y),
+            Cmd::Shape(shape) => { self.flight.shape=shape; self.flight.plain=None; }
             Cmd::Press => self.flight.landed(now),
             Cmd::Stay => {
                 self.flight.stays = true;
