@@ -8,7 +8,7 @@ use std::{path::Path, sync::Arc, time::{Duration, Instant}};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct TaskFile {
+struct TaskFile {
     /// 1-based display number, same order as `sayhand check`.
     display: usize,
     jobs: Vec<ReadJob>,
@@ -32,14 +32,25 @@ fn validate(file: &TaskFile, width: u32, height: u32) -> Result<()> {
         if x1 <= x0 || y1 <= y0 || x1 > width || y1 > height || x1 - x0 < 16 || y1 - y0 < 16 {
             bail!("第 {} 个任务的矩形无效或超出显示器", i + 1);
         }
-        if job.name.trim().is_empty() || job.name.chars().count() > 60 || job.question.trim().is_empty() || job.question.chars().count() > 2000 {
+        if job.rect == [0, 0, width, height] {
+            bail!("第 {} 个任务覆盖整块显示器，请仅选择需要分析的区域", i + 1);
+        }
+        if job.name.chars().any(char::is_control) || job.name.trim().is_empty() || job.name.chars().count() > 60 || job.question.trim().is_empty() || job.question.chars().count() > 2000 {
             bail!("第 {} 个任务需要名称和问题，名称最多 60 字，问题最多 2000 字", i + 1);
         }
     }
     Ok(())
 }
 
-pub(crate) fn load(path: &Path) -> Result<TaskFile> {
+// Bind the selection before potentially slow account authorization. snapshot()
+// checks the same geometry and index both before and after the capture.
+pub(crate) struct Selection {
+    index: usize,
+    display: displays::Display,
+    jobs: Vec<ReadJob>,
+}
+
+pub(crate) fn load(path: &Path) -> Result<Selection> {
     use std::io::Read;
     let mut json = String::new();
     std::fs::File::open(path)?.take(65_537).read_to_string(&mut json)?;
@@ -49,14 +60,25 @@ pub(crate) fn load(path: &Path) -> Result<TaskFile> {
     let all = displays::list();
     let d = all.get(display).context("找不到指定显示器")?;
     validate(&file, d.w, d.h)?;
-    Ok(file)
+    Ok(Selection { index: display, display: *d, jobs: file.jobs })
 }
 
-pub(crate) async fn run(cfg: &Config, vision: Arc<Vision>, ledger: Ledger, file: TaskFile) -> Result<()> {
-    let index = file.display.checked_sub(1).context("显示器编号从 1 开始")?;
-    let all = displays::list();
-    let d = *all.get(index).context("找不到指定显示器")?;
-    validate(&file, d.w, d.h)?;
+// Copy only the approved pixels before filtering. A resampling kernel must
+// never have access to pixels just outside the requested rectangle.
+fn crop_jpeg(source: &frame::Frame, [x0, y0, x1, y1]: [u32; 4], quality: u8) -> Result<Vec<u8>> {
+    let (w, h) = (x1 - x0, y1 - y0);
+    let scale = (1600.0 / w.max(h) as f64).min(1.0);
+    let size = ((w as f64 * scale).round().max(1.0) as u32, (h as f64 * scale).round().max(1.0) as u32);
+    let mut pixels = Vec::with_capacity(w as usize * h as usize * 4);
+    for y in y0..y1 {
+        let start = (y as usize * source.w as usize + x0 as usize) * 4;
+        pixels.extend_from_slice(&source.bgra[start..start + w as usize * 4]);
+    }
+    frame::Frame::new(w, h, pixels).jpeg_in(quality, size)
+}
+
+pub(crate) async fn run(cfg: &Config, vision: Arc<Vision>, ledger: Ledger, file: Selection) -> Result<()> {
+    let (index, d) = (file.index, file.display);
 
     // Reserve every request before capturing or sending any crop. No partially
     // started group when the remaining budget cannot pay for the whole group.
@@ -71,12 +93,7 @@ pub(crate) async fn run(cfg: &Config, vision: Arc<Vision>, ledger: Ledger, file:
     // screenshot is uploaded or persisted by this command.
     let mut images = Vec::new();
     for job in &file.jobs {
-        let [x0, y0, x1, y1] = job.rect;
-        let (w, h) = (x1 - x0, y1 - y0);
-        let scale = (1600.0 / w.max(h) as f64).min(1.0);
-        let size = ((w as f64 * scale).round().max(1.0) as u32, (h as f64 * scale).round().max(1.0) as u32);
-        let pixels = frame.part(job.rect, size)?;
-        images.push(frame::encode(&pixels, size, cfg.screen.jpeg_quality)?);
+        images.push(crop_jpeg(&frame, job.rect, cfg.screen.jpeg_quality)?);
     }
     drop(frame);
 
@@ -144,6 +161,31 @@ mod tests {
     fn model_output_cannot_write_terminal_control_sequences() {
         assert_eq!(printable("a\u{1b}[2J\u{7}b\n"), "a[2Jb\n");
     }
+    #[test]
+    fn scaled_crop_is_independent_of_surrounding_pixels() {
+        let mut f = frame::Frame::new(3220, 40, vec![0; 3220 * 40 * 4]);
+        let rect = [10, 4, 3210, 36];
+        let jpeg = crop_jpeg(&f, rect, 90).unwrap();
+        let decoded = frame::Frame::from_jpeg(&jpeg).unwrap();
+        assert_eq!((decoded.w, decoded.h), (1600, 16));
+        for (i, pixel) in f.bgra.chunks_exact_mut(4).enumerate() {
+            if !(10..3210).contains(&(i % 3220)) || !(4..36).contains(&(i / 3220)) {
+                pixel.fill(255);
+            }
+        }
+        assert_eq!(crop_jpeg(&f, rect, 90).unwrap(), jpeg);
+    }
+
+    #[test]
+    fn rejects_full_display_and_multiline_job_names() {
+        let mut f = group();
+        f.jobs[0].rect = [0, 0, 40, 20];
+        assert!(validate(&f, 40, 20).is_err());
+        let mut f = group();
+        f.jobs[0].name = "A\nB".into();
+        assert!(validate(&f, 40, 20).is_err());
+    }
+
     #[test]
     fn rejects_outside_empty_and_oversized_groups() {
         let mut f = group();

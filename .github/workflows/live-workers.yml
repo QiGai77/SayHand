@@ -28,6 +28,11 @@ jobs:
         run: rustup toolchain install stable --profile minimal
       - name: Check all targets with native resources
         run: cargo +stable check --locked --all-targets
+      - name: Test neon rendering and pointer settings
+        run: |
+          cargo +stable test --locked --bin sayhand glow::tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable test --locked --bin sayhand advanced::tests
       - name: Test worker allocation and concurrency
         run: cargo +stable test --locked --bin sayhand work_
       - name: Test task file and output validation
