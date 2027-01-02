@@ -296,6 +296,9 @@ button.row:active kbd,.keys.new kbd{transform:translateY(1.5px);box-shadow:inset
 /* the window with the advanced settings: what belongs to the model at work on the left, what counts for all of them on the right */
 main.advanced{display:grid;grid-template-columns:336px minmax(0,1fr);column-gap:52px;align-content:start;padding:8px 40px 24px}
 main.advanced>header{display:none}
+.bench-page{grid-column:1/-1;min-width:0;display:grid;grid-template-columns: minmax(250px, .85fr) minmax(0,1.15fr);gap:20px;padding:8px 0 22px}
+.bench-top{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px}.bench-top h2{margin:0;font-size:20px;letter-spacing:-.03em}.bench-note{font-size:12px;color:#767476;line-height:1.55}.bench-list{display:grid;gap:5px;max-height:330px;overflow:auto;padding:1px}.bench-task{display:flex;align-items:center;text-align:left;gap:10px;border:1px solid #e7e5e5;border-radius:10px;background:#fff;padding:10px;cursor:pointer;color:#35343a}.bench-task[aria-pressed=true]{border-color:#7b8d86;background:#f1f5f2}.bench-level{font:600 11px/1.8 monospace;color:#485b50;background:#e9efea;padding:0 7px;border-radius:6px;white-space:nowrap}.bench-dash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}.bench-metric{background:#f6f6f5;border-radius:10px;padding:10px 8px;min-width:0}.bench-metric b{font-size:16px;font-variant-numeric:tabular-nums;display:block;white-space:nowrap}.bench-metric small{font-size:11px;color:#737377}.bench-controls{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.bench-controls button:disabled{opacity:.45}.bench-timeline{max-height:180px;overflow:auto;background:#f8f8f7;padding:8px;border-radius:9px;font:11px/1.65 monospace;white-space:pre-wrap;overflow-wrap:anywhere}.bench-kicker{font:11px monospace;letter-spacing:.04em;color:#626b66}.bench-detail{min-width:0}.bench-detail p{margin:8px 0;line-height:1.55;font-size:13px}.bench-select{max-width:100%;padding:5px;border:1px solid #ddd;border-radius:6px;font-size:12px;font-family:inherit;}
+
 .head{position:relative;display:flex;align-items:center;gap:4px;height:32px;font-size:13px;color:var(--sub)}
 .head .side{margin-left:auto;font-variant-numeric:tabular-nums}
 .box{margin:0 -15px 20px;padding:5px 15px;border-radius:16px;background:var(--soft)}
@@ -1070,6 +1073,40 @@ function swatches(value) {
       "aria-label": w(name), "aria-pressed": String((hues[value] || value) === hex), onclick: () => put("color", name) })), custom);
 }
 
+// Native real-task benchmark. No simulation results or invented completion scores.
+let benchmarkData = {cases:[],runs:[],error:null}, benchmarkCopy = false;
+const benchWords = (zh,en) => state.lang === "zh" ? zh : en;
+function benchmarkPanel() {
+  const b=benchmarkData, runs=b.runs || [], cases=b.cases || [], active=runs.at(-1)?.status === "running";
+  const filtered=cases.filter(c=>!view.benchExcel||c.app==="Excel");
+  const chosen=filtered.find(c=>c.id === (view.benchCase || 1)) || filtered[0];
+  const r=(view.benchRun == null ? runs.at(-1) : runs.find(v=>v.index===view.benchRun)) || runs.at(-1), m=r?.metrics || {};
+  const t=(ms)=>ms==null?"—":(ms/1000).toFixed(ms<10000?2:1)+" s";
+  const status=(s)=>({running:benchWords("运行中","Running"),claimed_done:benchWords("模型报告完成，待核验","Reported done; verify"),stopped:benchWords("已停止","Stopped"),unavailable:benchWords("模型不可用","Unavailable")})[s]||s;
+  const metric=(label,value)=>el("div",{class:"bench-metric"},el("b",{},value),el("small",{},label));
+  const btn=(label,fn,disabled=false,id="")=>el("button",{class:"pill",id,disabled,onclick:fn},label);
+  const caseLabel=c=>`#${c.id} · ${c.app}`;
+  const select=el("select", {class:"bench-select",id:"benchmark-history",onchange:e=>{view.benchRun=Number(e.target.value);draw();}},runs.slice().reverse().map(v=>el("option",{value:v.index,selected:r?.index===v.index},`#${v.case} / ${status(v.status)} / ${t(v.elapsed_ms)}`)));
+  const rows=(r?.steps||[]).map(st=>`${String(st.id).padStart(3)}  R${st.request??"—"}  ${st.action}  ${st.status}  ${benchWords("耗时","duration")} ${st.finished_ms==null?"—":t(st.finished_ms-st.dispatched_ms)}  ${benchWords("启动","start")} ${st.start_ms==null?"—":t(Math.max(0,st.start_ms-st.dispatched_ms))}  ${benchWords("等待","wait")} ${t(st.screen_wait_ms)}`);
+  const requests=(r?.requests||[]).map(q=>`R${q.id}  ${q.status}  ${benchWords("首动作","first action")} ${t(q.first_action_ms)}  ${benchWords("总计","total")} ${t(q.total_ms)}`);
+  return el("div",{class:"bench-page"},
+    el("div",{class:"bench-top"},el("div",{},el("div",{class:"bench-kicker"},"SAYHAND / BENCHMARK"),el("h2",{},benchWords("真实操作基准测试","Desktop benchmark"))),btn(benchWords("返回设置","Settings"),()=>{view.benchTab=false;draw();})),
+    el("div",{},el("p",{class:"bench-note"},benchWords("十五项任务，五个难度。含 Excel 专项。实际调用当前模型，产生正常模型用量，并执行真实键鼠操作。每次只启动一项，不覆盖现有文件。","Fifteen real tasks, five levels, including Excel. Uses the configured model and real desktop input; normal usage applies. Start one at a time.")),
+      el("div",{class:"bench-controls"},btn(benchWords("全部任务","All tasks"),()=>{view.benchExcel=false;draw();},!view.benchExcel,"benchmark-all"),btn("Excel",()=>{view.benchExcel=true;draw();},view.benchExcel,"benchmark-excel")),
+      el("div",{class:"bench-list"},filtered.map(c=>el("button",{class:"bench-task",id:`bench-case-${c.id}`,"aria-pressed":String(chosen?.id===c.id),onclick:()=>{view.benchCase=c.id;draw();}},el("span",{class:"bench-level"},`L${c.level}`),el("span",{},caseLabel(c),el("br"),el("small",{},c.check))))),
+      chosen&&el("p",{class:"bench-note"},chosen.prompt),
+      el("div",{class:"bench-controls"},btn(benchWords("开始本项","Run selected"),()=>{view.benchRun=null;benchmarkCopy=false;tell("benchmark-start",{id:chosen.id});},active||!chosen,"benchmark-start"),btn(benchWords("停止测试","Stop"),()=>tell("benchmark-stop"),!active,"benchmark-stop")),b.error&&el("p",{class:"bench-note"},benchWords("当前仍忙或模型未就绪，请结束当前任务后重试。","Agent is busy or not ready. Finish its task and retry."))),
+    el("div",{class:"bench-detail"},el("div",{class:"bench-top"},el("strong",{},benchWords("运行记录","Runs")," · ",b.verified?`${b.passed}/${b.verified} ${benchWords("通过","passed")}`:benchWords("待验收","Unverified")),runs.length?select:el("span",{class:"bench-note"},benchWords("尚未运行","Not run"))),
+      el("div",{class:"bench-dash"},metric(benchWords("总用时","Total"),t(r?.elapsed_ms)),metric(benchWords("首响应","First response"),t(m.first_response_ms)),metric(benchWords("请求次数","Requests"),m.requests??"—"),metric(benchWords("动作数","Steps"),m.steps??"—"),metric(benchWords("响应 P90","Response P90"),t(m.response_p90_ms)),metric(benchWords("动作 P90","Step P90"),t(m.step_p90_ms)),metric(benchWords("响应均值","Mean response"),t(m.response_mean_ms)),metric(benchWords("动作均值","Mean step"),t(m.step_mean_ms)),metric(benchWords("屏幕等待合计","Screen waits"),t(m.screen_wait_total_ms))),
+      r&&el("p",{},status(r.status)," · ",r.model," · ",r.speed," · ",benchWords("人工介入 ","Takeovers ")+(r.interventions||0),r.truncated?benchWords(" · 记录达到上限"," · record limit"):""),
+      el("div",{class:"bench-controls"},btn(benchWords("人工通过","Pass (manual)"),()=>tell("benchmark-verdict",{index:r.index,pass:true}),!r||r.status==="running","benchmark-pass"),btn(benchWords("人工失败","Fail (manual)"),()=>tell("benchmark-verdict",{index:r.index,pass:false}),!r||r.status==="running","benchmark-fail"),btn(benchmarkCopy?benchWords("已复制","Copied"):benchWords("复制 JSON 报告","Copy JSON report"),()=>tell("benchmark-copy"),!runs.length,"benchmark-copy")),
+      r&&el("p",{class:"bench-note"},r.verdict==null?benchWords("通过率只统计人工验收，不把模型的完成声明当成功。","Only manual verification counts as a pass."):r.verdict?benchWords("人工验收：通过","Manual: pass"):benchWords("人工验收：失败","Manual: fail")),
+      el("div",{class:"bench-timeline",id:"benchmark-timeline"},[...requests,...rows].join("\n")||benchWords("逐请求和逐动作记录将在这里出现。","Requests and desktop steps appear here.")),
+      el("p",{class:"bench-note"},benchWords("首响应为模型首个可见动作或回复；动作耗时含等待。记录不保留截图、输入内容或密钥。","First response is the first actionable event or reply. Steps include waits. No screenshots, typed values or keys are recorded."))));
+}
+setInterval(()=>{if(state?.advanced&&view.benchTab&&document.hasFocus())tell("benchmark-state");},1000);
+window.addEventListener("focus",()=>{if(state?.advanced&&view.benchTab)tell("benchmark-state");});
+
 function pointerPanel() {
   const tabs = el("div", { class: "mouse-tabs" }, ["generalTab", "mouseTab"].map((key, i) =>
     el("button", { id: key, "aria-pressed": String(!!view.pointerTab === !!i), onclick: () => { view.pointerTab = !!i; draw(); } }, w(key))));
@@ -1259,10 +1296,11 @@ const version = () => {
 const BALL = { hello: [264, 226], first: [128, 112], hearing: [128, 112], login: [172, 200], mic: [172, 142], talk: [104, 100], ready: [264, 226], home: [90, 72] };
 
 const PAGES = {
-  advanced: () => [
+  advanced: () => view.benchTab ? [benchmarkPanel()] : [
     el("div", {}, head(!any() ? w("work") : state.work === "custom" ? small("work") : big("work")),
       el("div", { class: "box" }, any() ? options("model") : el("div", { class: "row" }, w("unset"))),
       head(w("latency"), "latency"), ["work", "hear"].map(test),
+      el("div",{class:"row"},el("button",{class:"pill",id:"benchmark-open",onclick:()=>{view.benchTab=true;tell("benchmark-state");draw();}},benchWords("真实操作测试 →","Desktop benchmark →"))),
       head(w("look_back"), "look_back", el("span", { class: "side" }, w("look_back_memory"), " ", el("span", { id: "look_back_memory" }, memory({})))), options("back")),
     pointerPanel(),
   ],
@@ -1732,6 +1770,8 @@ const SAYS = {
       move({ test: { ok: m.ok, text: m.text, bad: m.bad } });
     }
   },
+  benchmark(m) { benchmarkData=m.data||benchmarkData; if(view.benchTab && document.activeElement?.tagName!=="SELECT")draw(); },
+  "benchmark-copied"() {benchmarkCopy=true;if(view.benchTab)draw();},
   // how far the test of one side is, see tests. It may have been stopped in the meantime
   time(m) {
     if (!tests[m.side]) return;

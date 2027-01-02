@@ -219,6 +219,7 @@ pub enum Ev {
     /// Whether somebody is speaking while the key is held, or what they said is not written down yet.
     Speaks(u64, bool),
     Typed(crate::console_input::Typed),
+    Benchmark(usize),
     /// The program goes on without this agent: with other settings, or not at all.
     Leave,
 }
@@ -1419,6 +1420,7 @@ impl Agent {
                 } => break,
             }
         }
+        crate::operation_benchmark::finish(self.task.id, "stopped");
         self.drop_work();
         crate::vision::clear_screen_encoding();
         self.kept.leaves();
@@ -1468,9 +1470,26 @@ impl Agent {
             Ev::SoFar(id, s) => self.on_so_far(id, s),
             Ev::Speaks(id, more) => self.on_speaks(id, more),
             Ev::Typed(t) => self.on_typed(t),
+            Ev::Benchmark(id) => self.start_benchmark(id),
             Ev::Leave => {}
         }
         self.show_bar();
+    }
+
+    fn start_benchmark(&mut self, id: usize) {
+        use crate::operation_benchmark as bench;
+        let Some(case) = bench::case(id) else { return };
+        if self.practice || self.opts.sim.is_some() || self.acting.is_some() || !self.flights.is_empty()
+            || self.confirm.is_some() || self.task.engaged && self.task.finished.is_none() && self.at_work() || bench::active() {
+            bench::rejected("busy"); return;
+        }
+        self.stop_task("benchmark begins");
+        self.begin_anew("benchmark begins");
+        let speed = if self.cfg.mouse.speed == crate::config::Speed::Fast { "fast" } else { "slow" };
+        if bench::start(id, self.task.id, self.cfg.provider.model.clone(), speed) {
+            self.on_typed(crate::console_input::Typed::Line(format!("{} 仅在新建的空白文档或测试工程中操作，不改已有文件；只能使用图形界面，不写脚本或运行终端命令。",case.prompt)));
+            if self.session.is_none() { bench::finish(self.task.id, "unavailable"); }
+        }
     }
 
     /// What stands at the top of the screen while something is going on: what the model calls it, and the button that stops it. It is there
@@ -2132,6 +2151,7 @@ impl Agent {
             crate::operation_profiles::select(self.cfg.model.operation_profiles, specialist, &self.task.heard)
         };
         let known = Known { task: self.task.id, profile, heard: self.task.heard.len(), steps: under_way.unwrap_or(self.task.steps.len()), frame: frame.clone(), sharp: !small || self.cfg.provider.small_height == FULL, page: self.pages.newest(), back: seen, open: self.task.open, whole: self.task.whole, awaits, rested, clearing: told || clearing, base: self.head.as_ref().map(|h| h.base), preferences: self.preferences(), asked: self.looked };
+        if !looks { crate::operation_benchmark::request(self.task.id, id); }
         self.log.ev("ask", json!({"id": id, "why": why.name(), "heard": self.task.heard.chars().count(), "new": self.task.since(since).chars().count(), "after_last_word": self.task.last_heard.elapsed().as_millis() as u64, "images": images, "height": size.1, "stays_large": !small && (1..=self.cfg.model.stay_large).contains(&self.sharp), "parts": views.iter().map(|v| v.area).collect::<Vec<_>>(), "film": film.as_ref().map(|f| json!({"looks": f.looks(), "form": format!("{:?}", f.form), "ms": took})), "screen": frame.display + 1,
             "line": conn, "from": self.head.as_ref().map(|h| h.flight), "tokens": self.head.as_ref().map(|h| h.tokens)}));
         let layout = displays::layout(&self.view.displays(), frame.display, self.keys_elsewhere());

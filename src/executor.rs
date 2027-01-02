@@ -533,6 +533,7 @@ impl Executor {
 
     /// What has to be done all the time while something is held.
     fn tend(&mut self) -> Result<(), Kind> {
+        if !self.practice && self.lease.contended() { return Err(Kind::Failed(TAKEN_BACK)); }
         if self.grip.button.is_some() && !self.practice {
             self.lease.extend(LONG_LOAN);
             let far = |h: Point| (h.0 - self.grip.home.0).abs().max((h.1 - self.grip.home.1).abs()) > TUG;
@@ -607,9 +608,10 @@ impl Executor {
     fn grab(&mut self, gen_: u64, b: Button) -> Result<(), Kind> {
         self.grip.home = self.lease.home().unwrap_or_default();
         self.last_press = Instant::now();
-        self.tip.press();
+        self.tend()?;
         // if Windows refuses it nothing is held, and nothing has to be let go
         Self::sent(self.body.button(b, true))?;
+        self.tip.press();
         (self.grip.button, self.grip.moves, self.grip.way) = (Some(b), 0, (0.0, 0.0));
         self.pass(gen_, Instant::now() + TAKE)
     }
@@ -907,14 +909,16 @@ impl Executor {
             return self.pointer_step(gen_, a);
         }
         self.lease.begin(|| self.body.cursor(), LOAN);
-        let r = Self::sent(self.body.move_to(to.0, to.1)).and_then(|_| self.pointer_step(gen_, a));
+        let r = Self::sent(self.body.move_to(to.0, to.1))
+            .and_then(|_| self.tend())
+            .and_then(|_| self.live(gen_))
+            .and_then(|_| self.pointer_step(gen_, a))
+            .and_then(|_| self.tend());
         self.free();
-        if park && r.is_ok() {
-            self.lease.park();
-        } else {
-            self.give_back();
-        }
-        r
+        if park && r.is_ok() && self.lease.park() { return r; }
+        let contested = self.lease.contended();
+        self.give_back();
+        if contested && r.is_ok() { Err(Kind::Failed(TAKEN_BACK)) } else { r }
     }
 
     fn give_back(&mut self) {
@@ -1237,10 +1241,12 @@ impl Executor {
 
     fn click(&mut self, b: Button) -> Result<(), Kind> {
         self.last_press = Instant::now();
-        self.tip.press();
+        self.tend()?;
         Self::sent(self.body.button(b, true))?;
+        self.tip.press();
         nap(HOLD);
-        Self::sent(self.body.button(b, false))
+        Self::sent(self.body.button(b, false))?;
+        self.tend()
     }
 
     /// The part of a pointer step that happens at the target.
@@ -1261,6 +1267,7 @@ impl Executor {
             Action::Scroll { down, notches, .. } => {
                 for _ in 0..*notches {
                     self.live(gen_)?;
+                    self.tend()?;
                     self.last_press = Instant::now();
                     Self::sent(self.body.wheel(if *down { -120 } else { 120 }))?;
                     nap(NOTCH);
@@ -1280,9 +1287,10 @@ impl Executor {
         // what is held already stays as it is
         let keys: Vec<u16> = c.keys.into_iter().filter(|k| !self.grip.keys.contains(k)).collect();
         self.allowed(&keys)?;
-        for &k in &keys {
+        for (i, &k) in keys.iter().enumerate() {
             self.last_press = Instant::now();
             Self::sent(self.body.key(k, true))?;
+            if !self.practice && i==0 { self.tip.keyboard_feedback(self.body.typing_position(), None); }
             nap(KEY / 3);
         }
         nap(KEY);
@@ -1301,21 +1309,32 @@ impl Executor {
     fn type_text(&mut self, gen_: u64, text: &str) -> Result<(), Kind> {
         let gap = if self.search { self.letter.max(12) } else { self.letter };
         let all: Vec<char> = text.replace("\r\n", "\n").chars().collect();
-        for (i, &c) in all.iter().enumerate() {
-            if self.live(gen_).is_err() && !self.types_on(&all[i..], i, gap) {
-                self.half = i > 0;
-                return Err(Kind::Aborted { typed: i });
+        let total = all.len();
+        let mut drawn = Instant::now();
+        let mut shown = false;
+        let r = (|| {
+            for (i, &c) in all.iter().enumerate() {
+                if self.live(gen_).is_err() && !self.types_on(&all[i..], i, gap) {
+                    self.half = i > 0;
+                    return Err(Kind::Aborted { typed: i });
+                }
+                self.last_press = Instant::now();
+                let ok = match c {
+                    '\n' | '\r' => self.body.key(ENTER, true) && self.body.key(ENTER, false),
+                    '\t' => self.body.key(TAB, true) && self.body.key(TAB, false),
+                    c => c.encode_utf16(&mut [0; 2]).iter().all(|&u| self.body.unicode(u)),
+                };
+                Self::sent(ok)?;
+                if !self.practice && (!shown || i+1==total || drawn.elapsed() >= Duration::from_millis(50)) {
+                    self.tip.keyboard_feedback(self.body.typing_position(), Some((i+1,total)));
+                    shown = true; drawn = Instant::now();
+                }
+                nap(gap);
             }
-            self.last_press = Instant::now();
-            let ok = match c {
-                '\n' | '\r' => self.body.key(ENTER, true) && self.body.key(ENTER, false),
-                '\t' => self.body.key(TAB, true) && self.body.key(TAB, false),
-                c => c.encode_utf16(&mut [0; 2]).iter().all(|&u| self.body.unicode(u)),
-            };
-            Self::sent(ok)?;
-            nap(gap);
-        }
-        Ok(())
+            Ok(())
+        })();
+        if r.is_err() { self.tip.clear_keyboard_feedback(); }
+        r
     }
 }
 
@@ -2819,6 +2838,18 @@ mod tests {
         let e = r.events();
         let n = e.iter().filter(|e| *e == "key 0x57 true").count();
         assert!((3..=7).contains(&n) && e.last().unwrap() == "key 0x57 false", "{e:?}");
+    }
+
+    #[test]
+    fn fast_user_mouse_priority_releases_a_held_button_on_one_pixel() {
+        let r = rig(Speed::Fast);
+        r.go(Action::Move { x:100,y:100 });
+        r.go(hold("mouse_left"));
+        r.lease.on_move((1,0),Instant::now());
+        let o=r.rx.recv_timeout(Duration::from_secs(1)).unwrap();
+        assert_eq!(o.kind,Kind::Failed(TAKEN_BACK));
+        assert!(r.events().ends_with(&["Left up".into(),"to 31,40".into()]));
+        assert!(!r.lease.contended());
     }
 
     #[test]

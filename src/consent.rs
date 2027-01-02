@@ -185,6 +185,7 @@ impl Agent {
             GuardEv::NoTalk => self.on_no_talk(),
             GuardEv::Confirm => self.answer(true, CONFIRMED),
             GuardEv::Refuse => {
+                crate::operation_benchmark::finish(self.task.id, "stopped");
                 self.answer(false, "the user refused");
                 self.is_over();
             }
@@ -225,7 +226,7 @@ impl Agent {
                 self.deaf_until = Instant::now() + DEAF;
                 say!("■ 已停止");
             }
-            GuardEv::Takeover(touch, at) => self.takes_over(Some((touch, at))),
+            GuardEv::Takeover(touch, at) => { crate::operation_benchmark::intervention(self.task.id); self.takes_over(Some((touch, at))); },
             GuardEv::Close(id) => self.on_close(id),
         }
     }

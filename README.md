@@ -337,3 +337,7 @@ SayHand 由 [Lenfaa（冷饭）](https://github.com/Lenfaa) 设计和开发。
 ## 许可证
 
 [MIT](LICENSE)。本项目与 OpenAI、DeepSeek 无关联，也未获其认可。产品名称归各自所有者。
+
+### 真实操作测试
+
+进阶设置中可选择十五项五档任务（含 Excel 专项），使用当前模型正常执行，记录请求首响应、逐步执行、屏幕等待、总用时、人工介入及人工验收结果。详见 [操作轨迹与真实任务测试](docs/operation-benchmark.md)。

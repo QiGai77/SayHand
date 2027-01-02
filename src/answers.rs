@@ -77,6 +77,12 @@ impl Agent {
         let mine = self.acting.as_ref().is_none_or(|a| a.flight == id && a.running.is_none() && self.marking.is_some());
         let in_sight = matches!(&e, ModelEv::Call { action, .. } if self.in_sight(id, action, size));
         let Some(f) = self.flights.get_mut(&id) else { return self.too_late(id, e) };
+        if crate::operation_benchmark::active() && f.known.task == self.task.id && !f.looks() {
+            let first = matches!(&e, ModelEv::Aim { .. } | ModelEv::Growing { .. } | ModelEv::Said(_))
+                || matches!(&e, ModelEv::Call { action, .. } if !aside(&action.name()));
+            let end = match &e { ModelEv::End { .. } => Some("answered"), ModelEv::Failed(_) => Some("failed"), _ => None };
+            if first || end.is_some() { crate::operation_benchmark::response(self.task.id, id, first, end); }
+        }
         f.heard_of = Instant::now();
         // it has said that everything is done: what it still notes counts, and nothing else
         let notes = matches!(&e, ModelEv::Call { action, .. } if aside(&action.name()));

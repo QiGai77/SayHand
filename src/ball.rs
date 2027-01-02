@@ -101,7 +101,7 @@ const SOFTLY: [f32; 4] = [0.3, 0.0, 0.2, 1.0];
 /// The dot gets long: it reaches back to where it was so long ago, but never further than so many times its height.
 const REACHES: Duration = Duration::from_millis(36);
 /// The neon pointer keeps its shape and draws a comet tail instead, which reaches further back.
-const COMET: Duration = Duration::from_millis(110);
+const COMET: Duration = Duration::from_millis(210);
 const LONGEST: f32 = 31.0;
 /// The hand moves it every few milliseconds, the screen shows more pictures than that. So long behind the hand it is always between two of its steps.
 const LATE: Duration = Duration::from_millis(8);
@@ -999,8 +999,22 @@ impl Flight {
             self.way.push_back((now - LATE, last));
         }
         self.way.push_back((now, to));
-        while self.way.len() > 2 && now.saturating_duration_since(self.way[1].0) > LATE + self.reaches() {
+        while self.way.len() > 96 || self.way.len() > 2 && now.saturating_duration_since(self.way[1].0) > LATE + self.reaches() {
             self.way.pop_front();
+        }
+    }
+
+    /// The click already went through: render at the actual destination, not
+    /// at the lagging entrance animation. Keep preceding points for the comet.
+    fn landed(&mut self, now: Instant) {
+        self.busy = now;
+        self.tapped = Some(now);
+        if self.neon.is_some() && let Some((x,y)) = self.at {
+            self.off.1 = (0.0,0.0); self.off.2 = 0.0;
+            let at = now - LATE;
+            while self.way.back().is_some_and(|p| p.0 >= at) {self.way.pop_back();}
+            self.way.push_back((at,(x as f32,y as f32)));
+            self.plain=None;
         }
     }
 
@@ -1476,11 +1490,14 @@ impl Stage {
                 Err(RecvTimeoutError::Timeout) => None,
                 Err(RecvTimeoutError::Disconnected) => return,
             };
+            let mut processed = 0;
             while let Some(c) = next {
                 if matches!(c, Cmd::Quit) {
                     return;
                 }
                 self.on(c);
+                processed += 1;
+                if processed >= 64 {break;}
                 next = rx.try_recv().ok();
             }
             let mut m = MSG::default();
@@ -1537,7 +1554,7 @@ impl Stage {
                 self.flight.lend(x, y, self.home(now));
             }
             Cmd::Back(x, y) => self.flight.back(x, y),
-            Cmd::Press => (self.flight.busy, self.flight.tapped) = (now, Some(now)),
+            Cmd::Press => self.flight.landed(now),
             Cmd::Stay => {
                 self.flight.stays = true;
                 // it turns round

@@ -19,6 +19,7 @@ struct State {
     hold: Hold,
     home: Point,
     moved: Option<Instant>,
+    contention: bool,
     /// The last click or turn of the wheel, and the last key. Which key is not known here.
     clicked: Option<Instant>,
     typed: Option<Instant>,
@@ -37,7 +38,7 @@ pub struct Lease(Mutex<State>, AtomicBool);
 
 impl Default for Lease {
     fn default() -> Self {
-        Self(Mutex::new(State { hold: Hold::Free, home: (0, 0), moved: None, clicked: None, typed: None }), AtomicBool::new(false))
+        Self(Mutex::new(State { hold: Hold::Free, home: (0, 0), moved: None, contention: false, clicked: None, typed: None }), AtomicBool::new(false))
     }
 }
 
@@ -59,7 +60,14 @@ impl Lease {
         if s.hold != Hold::Parked {
             s.home = cursor();
         }
+        s.contention = false;
         s.hold = Hold::Borrowed(Instant::now() + longest);
+    }
+
+    /// Real mouse movement/button during a borrowing window wins over automation.
+    pub fn contended(&self) -> bool {
+        let s = self.0.lock().unwrap();
+        matches!(s.hold, Hold::Borrowed(_)) && s.contention
     }
 
     /// Something is being dragged, which takes longer than a click.
@@ -80,11 +88,12 @@ impl Lease {
         self.1.load(Ordering::Relaxed)
     }
 
-    pub fn park(&self) {
+    pub fn park(&self) -> bool {
         let mut s = self.0.lock().unwrap();
-        if s.hold != Hold::Free {
+        if s.hold != Hold::Free && !s.contention {
             s.hold = Hold::Parked;
-        }
+            true
+        } else { false }
     }
 
     /// Where the pointer has to go back to, including what the user moved meanwhile. None if nothing is on loan.
@@ -97,6 +106,7 @@ impl Lease {
         let mut s = self.0.lock().unwrap();
         let home = (s.hold != Hold::Free).then_some(s.home);
         s.hold = Hold::Free;
+        s.contention = false;
         home
     }
 
@@ -116,6 +126,7 @@ impl Lease {
         }
         s.home = (s.home.0 + d.0, s.home.1 + d.1);
         if matches!(s.hold, Hold::Borrowed(until) if now < until) {
+            s.contention |= d != (0, 0);
             return Verdict { hide: true, warp: None };
         }
         s.hold = Hold::Free;
@@ -129,7 +140,7 @@ impl Lease {
         s.clicked = Some(now);
         match s.hold {
             Hold::Free => return Verdict::default(),
-            Hold::Borrowed(until) if now < until => return Verdict { hide: true, warp: None },
+            Hold::Borrowed(until) if now < until => { s.contention = true; return Verdict { hide: true, warp: None } },
             _ => {}
         }
         s.hold = Hold::Free;
@@ -150,8 +161,25 @@ mod tests {
         assert!(l.in_use(LONG) && !l.in_use(Duration::ZERO));
         l.begin(|| (100, 200), LONG);
         assert_eq!(l.on_move((5, -2), now), Verdict { hide: true, warp: None });
+        assert!(l.contended());
         assert_eq!(l.on_move((5, -2), now), Verdict { hide: true, warp: None });
         assert_eq!((l.home(), l.end(), l.end(), l.home()), (Some((110, 196)), Some((110, 196)), None, None));
+    }
+
+    #[test]
+    fn even_one_pixel_requests_control_back_without_losing_position() {
+        let l = Lease::default();
+        l.begin(|| (10, 20), LONG);
+        l.on_move((0, 0), Instant::now());
+        assert!(!l.contended());
+        l.on_move((1, -1), Instant::now());
+        assert!(l.contended());
+        assert!(!l.park(), "movement wins even at the final park boundary");
+        assert_eq!(l.end(), Some((11,19)));
+        assert!(!l.contended());
+        l.begin(|| (11,19), LONG);
+        l.on_press(Instant::now());
+        assert!(l.contended());
     }
 
     #[test]
@@ -184,7 +212,10 @@ mod tests {
         l.begin(|| (10, 10), LONG);
         assert_eq!(l.on_press(now), Verdict { hide: true, warp: None });
         assert_eq!(l.home(), Some((10, 10)), "the executor still gives it back");
-        l.park();
+        assert!(!l.park(), "physical input wins over a hover park");
+        assert_eq!(l.end(), Some((10, 10)));
+        l.begin(|| (10, 10), LONG);
+        assert!(l.park(), "an uncontested loan can hover");
         assert_eq!(l.on_press(now), Verdict { hide: true, warp: Some((10, 10)) });
         assert_eq!(l.end(), None);
     }

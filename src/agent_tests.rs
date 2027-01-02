@@ -4063,3 +4063,25 @@ async fn operation_profiles_engineering_batch_keeps_initial_window() {
         assert_eq!(next, expected);
     }
 }
+
+#[tokio::test]
+async fn operation_benchmark_runs_the_normal_agent_and_records_steps() {
+    let mut r=rig("operation-benchmark");
+    r.a.on(Ev::Benchmark(1));
+    let report=crate::operation_benchmark::snapshot();
+    assert_eq!(report["runs"].as_array().unwrap().last().unwrap()["status"], "running");
+    let id=r.flight();
+    r.reply(id,Action::Click{x:200,y:200});
+    r.done(true);
+    let id=r.flight();
+    r.answers(id,vec![Action::Done]);
+    let report=crate::operation_benchmark::snapshot();
+    let run=report["runs"].as_array().unwrap().last().unwrap();
+    assert_eq!(run["status"],"claimed_done");
+    assert!(run["verdict"].is_null());
+    assert_eq!(run["metrics"]["steps"],1);
+    assert_eq!(run["steps"][0]["action"],"click");
+    assert_eq!(run["steps"][0]["status"],"done");
+    assert!(run["total_ms"].is_u64());
+    assert!(run["metrics"]["first_response_ms"].is_u64());
+}

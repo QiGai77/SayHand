@@ -19,6 +19,7 @@ impl Agent {
         }
         // whoever was asked about it in the middle knows less
         self.drop_for(overtaken::WORDS, |f| f.between.is_some());
+        crate::operation_benchmark::finish(self.task.id, "claimed_done");
         self.task.ends();
         self.task.was = self.name.take();
         (self.task.step, self.task.told, self.task.lasting) = (false, false, false);
@@ -60,6 +61,7 @@ impl Agent {
 
     /// End the current task. It is kept, for the user may want to go on with it.
     pub(super) fn stop_task(&mut self, why: &str) {
+        crate::operation_benchmark::finish(self.task.id, "stopped");
         self.drop_work();
         (self.name, self.sharp, self.closer, self.filmed) = (None, 0, None, None);
         let by_user = matches!(why, HOTKEY_STOP | PRESSED_STOP);
