@@ -31,7 +31,7 @@ impl Agent {
                 self.log.ev("ignored", json!({"id": a.flight, "action": name}));
                 a.closed = true;
             } else {
-                let indicator = if self.task.parallel!=crate::parallel_choice::Mode::Serial && action.presses() && !matches!(action, Action::Drag { .. }) {
+                let indicator = if self.task.parallel.checks()>1 && action.presses() && !matches!(action, Action::Drag { .. }) {
                     action.point().map(|point| {
                         self.worker_sequence += 1;
                         let key = WorkKey { flight: a.flight, sequence: self.worker_sequence, stage: WorkStage::Queued };
@@ -197,6 +197,13 @@ impl Agent {
             Kind::Done { .. } => Came::Done,
             Kind::Stale(_) | Kind::Covered(_) | Kind::Aborted { .. } | Kind::Failed(_) => Came::Not,
         };
+        // Record the actual native executor report, not synthetic omitted
+        // dependent actions. User-aborted actions cannot cause a retry.
+        self.cooperation_outcome=Some((self.task.id,o.step,match &o.kind{
+            Kind::Done{..} if !self.practice=>1,
+            Kind::Stale(_)|Kind::Covered(_)|Kind::Failed(_)=>2,
+            _=>0,
+        }));
         // what was done, and nothing about whether it helped: that is for the model to see on the next picture. Only that a page has not moved is
         // not to be seen there: DeepSeek went on for half a minute trying to get further down at the end of a page
         let stuck = matches!(st.acts.first(), Some(Action::Scroll { .. })) && matches!(o.notes.waited, Some((_, Over::Nothing)));
@@ -357,6 +364,7 @@ impl Agent {
 
     /// Cancel everything that was decided so far, keep the task.
     pub(super) fn interrupt(&mut self) {
+        self.cooperation.invalidate();
         self.tip.retain_workers(|_| false);
         self.generation.fetch_add(1, Ordering::Relaxed);
         self.drop_flights(|_| true);

@@ -12,6 +12,7 @@ input_prediction = true            # local input suggestions using only safe ses
 keep_days = 7                      # delete what you did with it after this many days; it is looked up when you ask about it. 0: record nothing. Your custom instructions stay
 
 [model]
+three_role_cooperation = true     # offer 3-role cooperation instead of ordinary target preparation; still confirms before paid advice
 operation_profiles = true          # built-in Windows/Blender/KiCad UI playbooks; no extra model calls
 provider = "openai"                # openai | deepseek | the name of a custom [provider.<name>]
 session = true                     # keep one conversation going; false: every request is self-contained

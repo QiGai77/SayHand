@@ -17,6 +17,7 @@ impl Agent {
         if self.task.finished.is_some() {
             return false;
         }
+        self.cooperation.invalidate();
         // whoever was asked about it in the middle knows less
         self.drop_for(overtaken::WORDS, |f| f.between.is_some());
         if self.benchmark_measuring {

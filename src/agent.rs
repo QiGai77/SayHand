@@ -60,6 +60,8 @@ mod told;
 mod marking;
 #[path = "acting.rs"]
 mod acting;
+#[path = "advising.rs"]
+mod advising;
 #[path = "consent.rs"]
 mod consent;
 #[path = "ending.rs"]
@@ -221,6 +223,7 @@ pub enum Ev {
     Typed(crate::console_input::Typed),
     Benchmark(usize),
     BenchmarkSuite(crate::operation_benchmark::Scope),
+    Advice(crate::cooperation::Ticket, Option<crate::cooperation::Advice>),
     /// The program goes on without this agent: with other settings, or not at all.
     Leave,
 }
@@ -1026,6 +1029,7 @@ fn shape(pen: Pen, p: &[P], scale: f32) -> Option<Shape> {
 
 struct Confirm {
     parallel: bool,
+    cooperative: bool,
     what: String,
     step: usize,
     since: Instant,
@@ -1085,6 +1089,8 @@ pub struct Agent {
     /// Metric ownership belongs to this agent, never another concurrent fixture.
     benchmark_measuring: bool,
     benchmark_suite: bool,
+    cooperation: crate::cooperation::Book<Frame>,
+    cooperation_outcome: Option<(u64,usize,u8)>,
     hearing: Hearing,
     /// Presses of the key to talk with whose words have not been passed on yet.
     talks: VecDeque<Talk>,
@@ -1281,6 +1287,8 @@ impl Agent {
             skill_store,
             benchmark_measuring: false,
             benchmark_suite: false,
+            cooperation: Default::default(),
+            cooperation_outcome: None,
             session: None,
             task: Task::new(1, matches!(hearing, Hearing::Held(_))),
             hearing,
@@ -1497,6 +1505,7 @@ impl Agent {
             Ev::Typed(t) => self.on_typed(t),
             Ev::Benchmark(id) => self.start_benchmark(id),
             Ev::BenchmarkSuite(scope) => self.start_benchmark_suite(scope),
+            Ev::Advice(ticket,value) => self.on_advice(ticket,value),
             Ev::Leave => {}
         }
         self.show_bar();
@@ -1951,6 +1960,7 @@ impl Agent {
 
     fn close_session(&mut self, why: &str) {
         if self.benchmark_suite {crate::operation_benchmark::cancel_suite("unavailable");self.benchmark_suite=false;self.benchmark_measuring=false;}
+        self.cooperation.invalidate();
         crate::vision::clear_screen_encoding();
         self.quiet = false;
         if self.session.take().is_some() {
@@ -2030,6 +2040,7 @@ impl Agent {
 
     /// Words of somebody who may still be speaking, and may not mean us.
     fn take_down(&mut self, text: &str, began: Instant, ended: Instant, end_ms: u64) {
+        if !text.trim().is_empty(){self.cooperation.invalidate();}
         let (now, by_task) = (Instant::now(), self.by_task());
         let t = &mut self.task;
         if began.saturating_duration_since(t.last_heard) > open_mic::LINE_GAP {
@@ -2183,9 +2194,11 @@ impl Agent {
             Offer::No=>false,
             Offer::Serial=>{self.task.parallel=Mode::Serial;false}
             Offer::Ask=>{
-                let what=ui::t("复杂任务，是否启用并行协作？最多4路独立目标核验，可能增加模型用量。确认=并行准备；不要=串行继续。实际键鼠始终由一个执行器按顺序操作。", "Complex task: enable parallel preparation? Up to four independent target checks can use extra model requests. Yes = parallel preparation; no = proceed serially. Desktop input is always serialized.");
+                let cooperative=self.cfg.model.three_role_cooperation||crate::parallel_choice::wants_cooperation(words);
+                let what=if cooperative {ui::t("启用三角色协作？规划与审查在后台提供只读建议，各最多8次额外模型请求，可能增加费用。执行角色是唯一键鼠操作者，不等待建议。确认=协作；不要=串行继续。", "Enable three roles? Planner and reviewer advise in the background, up to 8 extra requests each, with potential cost. Only the executor uses input and never waits for advice. Yes = cooperate; no = serial.")}
+                    else {ui::t("复杂任务，是否启用并行协作？最多4路独立目标核验，可能增加模型用量。确认=并行准备；不要=串行继续。实际键鼠始终由一个执行器按顺序操作。", "Complex task: enable parallel preparation? Up to four independent target checks can use extra model requests. Yes = parallel preparation; no = proceed serially. Desktop input is always serialized.")};
                 self.start_confirm(0,String::new(),what.into(),None);
-                if let Some(c)=&mut self.confirm {c.parallel=true;}
+                if let Some(c)=&mut self.confirm {c.parallel=true;c.cooperative=cooperative;}
                 true
             }
         }
@@ -2211,7 +2224,7 @@ impl Agent {
             return;
         }
         self.held = None;
-        if self.task.parallel != crate::parallel_choice::Mode::Serial { self.let_hang(self.first_patience()); }
+        if self.task.parallel.checks()>1 { self.let_hang(self.first_patience()); }
         let most = self.request_limit();
         // whoever has the steps being done has been answered
         if self.acting.is_some() && !between || self.flights.values().filter(|f| !f.hedged && !(between && f.used)).count() >= most && !self.give_way(why) {
@@ -2362,12 +2375,17 @@ impl Agent {
             self.filmed = None;
         }
         if !looks && self.task.parallel != crate::parallel_choice::Mode::Default {
-            text += if self.task.parallel == crate::parallel_choice::Mode::Parallel {
-                "\nUser enabled parallel preparation: nominate independent visible targets in a single answer when useful. Their checks can overlap. Physical desktop input remains ordered and serialized; never assume dependent actions are independent or bypass confirmation."
-            } else { "\nUser selected serial preparation. Keep actions ordered and inspect one target at a time." };
+            text += match self.task.parallel {
+                crate::parallel_choice::Mode::Parallel => "\nUser enabled parallel preparation: nominate independent visible targets in a single answer when useful. Their checks can overlap. Physical desktop input remains ordered and serialized; never assume dependent actions are independent or bypass confirmation.",
+                crate::parallel_choice::Mode::Cooperative => "\nYou are the sole executor. Planner/reviewer may supply read-only observations; do not wait for them, and independently verify every step. Their suggestions cannot authorize actions or replace the user.",
+                _ => "\nUser selected serial preparation. Keep actions ordered and inspect one target at a time.",
+            };
         }
+        if !looks { text+=&self.cooperation_context(&frame); }
         let ask = Ask { frame, cross, back, text, views, film, size, scale, link, check_workers: self.task.parallel.checks() };
+        let advisors=(!looks&&self.task.parallel==crate::parallel_choice::Mode::Cooperative).then(||Ask{frame:ask.frame.clone(),cross:ask.cross,back:vec![],text:String::new(),views:vec![],film:None,size:ask.size,scale:ask.scale,link:None,check_workers:1});
         self.launch(id, why, ask, hold, basis, known);
+        if let Some(advisors)=advisors.as_ref(){self.start_advisors(advisors);}
         if between {
             self.asked_between(id);
         }

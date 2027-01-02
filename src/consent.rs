@@ -45,7 +45,7 @@ impl Agent {
         say!("需要确认：{what}\n  {say}“确认”{or}或按 {} 执行，{say}“不要”{or}取消", keys::pretty(&self.cfg.hotkeys.confirm));
         self.log.ev("confirm_asked", json!({"what": self.log.private(&what)}));
         self.task.steps.push(Step { flight: id, call, private: true, ..Step::plain(step, &format!("ask_confirm({what:?})"), "", Came::Other, "waiting for the user") });
-        self.confirm = Some(Confirm { parallel: false, what: what.clone(), step, since: Instant::now(), heard: self.task.heard.len(), flight: id, asked, then: vec![] });
+        self.confirm = Some(Confirm { parallel: false, cooperative: false, what: what.clone(), step, since: Instant::now(), heard: self.task.heard.len(), flight: id, asked, then: vec![] });
         self.task.utterance.clear();
         self.task.phrase_checked = true;
         // beside the ball there are buttons for it
@@ -109,9 +109,9 @@ impl Agent {
                 self.task.heard.truncate(c.heard);
                 self.task.utterance.clear();
             }
-            self.task.parallel=if yes {crate::parallel_choice::Mode::Parallel} else {crate::parallel_choice::Mode::Serial};
+            self.task.parallel=if yes&&c.cooperative {crate::parallel_choice::Mode::Cooperative} else if yes {crate::parallel_choice::Mode::Parallel} else {crate::parallel_choice::Mode::Serial};
             if let Some(s)=self.task.steps.iter_mut().find(|s|s.id==c.step) {
-                s.result=if yes {"user chose parallel target preparation"}else{"user chose serial target preparation"}.into();
+                s.result=if yes&&c.cooperative {"user chose three-role read-only advisors and one executor"}else if yes {"user chose parallel target preparation"}else{"user chose serial target preparation"}.into();
             }
             self.log.ev("parallel_choice",json!({"mode":self.task.parallel.name(),"checks":self.task.parallel.checks()}));
             if self.benchmark_measuring {crate::operation_benchmark::parallel(self.task.id,self.task.parallel.name(),c.since.elapsed());}
@@ -264,6 +264,7 @@ impl Agent {
 
     /// The user does something themselves. `did`: what; None if they want to write to us, which needs the keyboard as well.
     fn takes_over(&mut self, did: Option<Touched>) {
+        self.cooperation.invalidate();
         let touch = did.map_or(Touch::Key, |d| d.0);
         self.touch = Instant::now();
         // reading along with the wheel is nothing

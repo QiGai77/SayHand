@@ -818,6 +818,51 @@ impl Vision {
         }
     }
 
+    /// Real read-only model request, isolated from the executor's conversation.
+    /// The whole frame is exactly the one captured/sent for the actor; encoding
+    /// uses the same cache key, so simultaneous requests do not recompress it.
+    pub async fn cooperation_advice(&self, frame:Arc<Frame>, size:(u32,u32), scale:f64, cross:Option<(i32,i32)>,role:crate::cooperation::Role, context:&str,hold:Hold)->Result<String>{
+        let call=async{
+            let shown=Whole{screen:(frame.w,frame.h),sent:size,scale,limit:self.limit()};
+            let encoded_in=shown.encoded_in();
+            let quality=self.quality;
+            let (url,_)=tokio::task::spawn_blocking(move||{
+                let key=crate::encode_cache::Key{size:encoded_in,quality,cross};
+                SCREEN_ENCODING.get(&frame,key,||{
+                    let jpeg=match cross{Some(at)=>crops::crossed(&frame,at,encoded_in,quality),None=>frame.jpeg_in(quality,encoded_in)}.map_err(|e|format!("{e:#}"))?;
+                    Ok(data_url(&jpeg))
+                }).map_err(anyhow::Error::msg)
+            }).await??;
+            let m=&self.provider;
+            // No tools, no previous_response_id, no Action decoding. Use the
+            // user's configured model and tier, a short answer, low effort.
+            let mut body=json!({"model":m.model,"stream":true,"reasoning":{"effort":"none"},
+                "instructions":role.instructions(),"input":[{"role":"user","content":[
+                    {"type":"input_text","text":context},
+                    {"type":"input_image","image_url":url,"detail":"original"}
+                ]}]});
+            if m.remembers(){body["service_tier"]=json!(m.tier);}
+            if m.api.traits().stores{body["store"]=json!(false);}
+            if let Some(p)=self.auth.plan(){p.fit(&mut body)?;}
+            let mut said=String::new();
+            let r=self.in_pieces(body,|e|{
+                if e["type"]=="response.output_text.delta" && said.len()<=4096 {
+                    if let Some(t)=e["delta"].as_str(){said.extend(t.chars().take(4097));}
+                }
+            }).await?;
+            self.book(hold,&m.model,role.name(),&m.tier,&r);
+            let text=crate::wire::without_thoughts(if said.is_empty(){written(&r).unwrap_or("")}else{&said});
+            if text.len()>4096||text.trim().is_empty(){bail!("invalid advisory response");}
+            Ok(text)
+        };
+        // Do not wait at the actor. Advice that times out or arrives after the
+        // state changes is ignored; a dropped Hold books the usual estimate.
+        match tokio::time::timeout(Duration::from_secs(7),call).await{
+            Ok(r)=>r.map_err(|e|anyhow::anyhow!("{}",self.auth.redact(&format!("{e:#}")))),
+            Err(_)=>bail!("advisory request timed out"),
+        }
+    }
+
     /// Write down what a small question on the side has cost. `what`: which one it was.
     fn book(&self, hold: Hold, model: &str, what: &str, tier: &str, r: &Value) {
         let plan = self.auth.plan().is_some();
@@ -1443,6 +1488,76 @@ mod tests {
         }
         drop((v, ledger));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn cooperation_two_real_read_only_role_requests_share_the_actor_frame() {
+        use crate::cooperation::Role;
+        let received=Arc::new(Mutex::new(Vec::<Value>::new()));
+        let save=received.clone();
+        // The fixture refuses to answer either advisor until both request
+        // bodies have arrived, proving actual concurrent protocol flights.
+        use tokio::io::{AsyncReadExt,AsyncWriteExt};
+        let listener=tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url=format!("http://{}/",listener.local_addr().unwrap());
+        let gate=Arc::new(tokio::sync::Barrier::new(2));
+        let server_task=tokio::spawn(async move{
+            let mut handlers=vec![];
+            for _ in 0..2{
+                let (mut socket,_)=listener.accept().await.unwrap();
+                let (save,gate)=(save.clone(),gate.clone());
+                handlers.push(tokio::spawn(async move{
+                    let mut buffer=vec![];
+                    let body=loop{
+                        let n=socket.read_buf(&mut buffer).await.unwrap();assert!(n>0);
+                        if let Some(at)=buffer.windows(4).position(|w|w==b"\r\n\r\n"){
+                            let head=String::from_utf8_lossy(&buffer[..at]).to_ascii_lowercase();
+                            let len=head.split("content-length:").nth(1).and_then(|l|l.lines().next()?.trim().parse::<usize>().ok()).unwrap();
+                            if buffer.len()>=at+4+len{break serde_json::from_slice::<Value>(&buffer[at+4..at+4+len]).unwrap();}
+                        }
+                    };
+                    save.lock().unwrap().push(body);
+                    tokio::time::timeout(Duration::from_secs(4),gate.wait()).await.expect("both advisors must be in flight");
+                    let answer=json!({"advice":"Inspect the current dialog","correct":false}).to_string();
+                    let events=[json!({"type":"response.output_text.delta","delta":answer}),json!({"type":"response.completed","response":{"usage":{"input_tokens":20,"output_tokens":5}}})];
+                    let s:String=events.iter().map(|v|format!("event: x\ndata: {v}\n\n")).collect();
+                    let response=format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{s}",s.len());
+                    socket.write_all(response.as_bytes()).await.unwrap();
+                }));
+            }
+            for h in handlers {h.await.unwrap();}
+        });
+        let dir=std::env::temp_dir().join(format!("sayhand-role-wire-{}",std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let provider=Provider{url,..Provider::default()};
+        let ledger=Ledger::open(&dir.join("costs.jsonl"),Budget::default(),provider.price.clone()).unwrap();
+        let v=Vision{http:client().unwrap(),auth:Auth::Key(crate::key::Key::fake("test")),provider,quality:85,prompts:Arc::default(),case:Case::default(),line:None};
+        let frame=Arc::new(crate::frame::tests::flat(64,36,90));
+        let size=(64,36);
+        let encoded=Whole{screen:(frame.w,frame.h),sent:size,scale:1.0,limit:v.limit()}.encoded_in();
+        // Prime the exact same cache entry as the actor's normal encoder.
+        let expected=SCREEN_ENCODING.get(&frame,crate::encode_cache::Key{size:encoded,quality:85,cross:None},||Ok(data_url(&frame.jpeg_in(85,encoded).unwrap()))).unwrap().0;
+        let a=ledger.hold(&v.provider.model,&v.provider.tier,1).unwrap();
+        let b=ledger.hold(&v.provider.model,&v.provider.tier,1).unwrap();
+        let (a,b)=tokio::join!(
+            v.cooperation_advice(frame.clone(),size,1.0,None,Role::Planner,"shared progress",a),
+            v.cooperation_advice(frame.clone(),size,1.0,None,Role::Reviewer,"shared progress",b));
+        assert!(a.unwrap().contains("Inspect the current dialog")&&b.unwrap().contains("Inspect the current dialog"));
+        server_task.await.unwrap();
+        {
+            let got=received.lock().unwrap();
+            assert_eq!(got.len(),2);
+            assert!(got.iter().any(|q|q["instructions"].as_str().is_some_and(|s|s.contains("tactical planner"))));
+            assert!(got.iter().any(|q|q["instructions"].as_str().is_some_and(|s|s.contains("outcome reviewer"))));
+            for q in got.iter(){
+                assert!(q.get("tools").is_none()&&q.get("tool_choice").is_none()&&q.get("previous_response_id").is_none());
+                let parts=q["input"][0]["content"].as_array().unwrap();
+                assert_eq!(parts.len(),2);assert_eq!(parts[0]["text"],"shared progress");assert_eq!(parts[1]["image_url"],expected);
+            }
+        }
+        let costs=std::fs::read_to_string(dir.join("costs.jsonl")).unwrap();
+        assert!(costs.contains("\"planner\":true")&&costs.contains("\"reviewer\":true"));
+        drop((v,ledger));let _=std::fs::remove_dir_all(dir);
     }
 
     fn a_click() -> (u16, String) {

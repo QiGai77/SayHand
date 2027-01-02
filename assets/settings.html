@@ -424,6 +424,7 @@ const WORDS = {
     look: "指针外观", "about-look": "霓虹：亮色带光晕，移动时有流光拖尾，点击时有光环。经典：深色带浅色描边。", neon: "霓虹", classic: "经典",
     color: "指针颜色", "about-color": "多个指针同时工作时，其余指针依次用剩下的颜色。", lime: "绿", cyan: "青", violet: "紫", pink: "粉", amber: "橙",
     glow: "光晕强度", trail: "流光拖尾", "about-trail": "霓虹指针移动时，身后拖出一道渐隐的光。", pct: "%",
+    three_role_cooperation: "复杂任务三角色协作", "about-three_role_cooperation": "复杂任务确认后使用规划、执行、审查三角色。规划及审查只读建议，最多各8次模型请求，可能增加费用；关闭后保留原并行目标核验。",
     ask_first: "发送、删除、付款前确认", "about-ask_first": "执行无法撤销的操作前先询问你。",
     latency: "延迟测试", "about-latency": "发送一次简短请求，不含截图。实际操作耗时更长。", speak: "请说话", write: "正在识别…", first: "出声到首字", whole: "说完到整句",
     // what can be added with one press: on the button, and as it is written down; … is for the user to fill in
@@ -457,6 +458,7 @@ const WORDS = {
     look: "Pointer look", "about-look": "Neon: bright, with light around it, a comet tail while it moves and a ring where it clicks. Classic: dark with a light edge.", neon: "Neon", classic: "Classic",
     color: "Pointer color", "about-color": "When several pointers work at the same time, the others take the remaining colors in turn.", lime: "Lime", cyan: "Cyan", violet: "Violet", pink: "Pink", amber: "Amber",
     glow: "Glow", trail: "Comet tail", "about-trail": "A fading trail of light behind the neon pointer while it moves.", pct: "%",
+    three_role_cooperation: "Three-role complex tasks", "about-three_role_cooperation": "After confirmation, planner and reviewer advise the sole executor. Each may make up to 8 extra model requests. Off retains ordinary parallel target checks.",
     ask_first: "Confirm send, delete, pay", "about-ask_first": "Asks you before it does something that can’t be undone.",
     latency: "Latency test", "about-latency": "Sends one short request without a screenshot. Real actions take longer.", speak: "Say something", write: "Transcribing…", first: "To the first word", whole: "To the full text",
     ideas: [["Take more initiative", "Take more initiative"], ["Talk less", "Talk less"], ["Ask me first", "Ask me before you do anything"], ["Teach me", "Teach me how, do not do it for me"], ["Browser: …", "Use … as my browser"]],
@@ -1056,7 +1058,7 @@ const ADVANCED = {
   model: [{ id: "effort" }, { id: "think" }, { id: "precise" }],
   waits: [{ id: "respond_ms", unit: "s", per: 1000 }, { id: "ask_every_ms", unit: "s", per: 1000 }, { id: "quiet_ms", unit: "s", per: 1000 }, { id: "go_on_s", unit: "s" }],
   back: [{ id: "look_back_s", unit: "s", also: showMemory }, { id: "look_back_per_s", unit: "pics", also: showMemory, only: "look_back_s" }],
-  hands: [{ id: "letter_ms", unit: "ms" }, { id: "input_prediction" }, { id: "ask_first" }],
+  hands: [{ id: "letter_ms", unit: "ms" }, { id: "input_prediction" }, { id: "ask_first" }, { id: "three_role_cooperation" }],
   mouse: [{ id: "look" }, { id: "size", unit: "px" }, { id: "color" }, { id: "glow", unit: "pct", per: 0.01 }, { id: "trail" }, { id: "trail_px", unit: "px" }, { id: "pinpoint" }],
 };
 
@@ -1111,12 +1113,13 @@ function benchmarkPanel() {
       chosen&&el("p",{class:"bench-note"},chosen.prompt),
       el("div",{class:"bench-controls"},btn(benchWords("开始本项","Run selected"),()=>{view.benchRun=null;benchmarkCopy=false;tell("benchmark-start",{id:chosen.id});},active||!chosen,"benchmark-start"),btn(benchWords("一键自动测试 ","Auto-run ")+`(${filtered.length})`,()=>{view.benchRun=null;benchmarkCopy=false;tell("benchmark-suite-start",{scope});},active||!filtered.length,"benchmark-suite-start"),btn(benchWords("停止测试","Stop"),()=>tell("benchmark-stop"),!active,"benchmark-stop")),b.error&&el("p",{class:"bench-note"},b.error==="artifact_dir"?status(b.error):benchWords("当前仍忙或模型未就绪，请结束当前任务后重试。","Agent is busy or not ready. Finish its task and retry."))),
     suitePanel,
-    el("div",{class:"bench-detail"},el("div",{class:"bench-top"},el("strong",{},benchWords("运行记录","Runs")," · ",b.verified?`${b.passed}/${b.verified} ${benchWords("通过","passed")}`:benchWords("待验收","Unverified")),runs.length?select:el("span",{class:"bench-note"},benchWords("尚未运行","Not run"))),
+    el("div",{class:"bench-detail"},el("div",{class:"bench-top"},el("strong",{},benchWords("运行记录","Runs")," · ",b.verified?`${b.passed}/${b.verified} ${benchWords("人工通过","manual pass")}`:benchWords("人工待验收","Manual unverified")),runs.length?select:el("span",{class:"bench-note"},benchWords("尚未运行","Not run"))),
       el("div",{class:"bench-dash"},metric(benchWords("总用时","Total"),t(r?.elapsed_ms)),metric(benchWords("首响应","First response"),t(m.first_response_ms)),metric(benchWords("请求次数","Requests"),m.requests??"—"),metric(benchWords("动作数","Steps"),m.steps??"—"),metric(benchWords("响应 P90","Response P90"),t(m.response_p90_ms)),metric(benchWords("动作 P90","Step P90"),t(m.step_p90_ms)),metric(benchWords("响应均值","Mean response"),t(m.response_mean_ms)),metric(benchWords("动作均值","Mean step"),t(m.step_mean_ms)),metric(benchWords("屏幕等待合计","Screen waits"),t(m.screen_wait_total_ms))),
       r&&el("p",{},status(r.status)," · ",r.model," · ",r.speed," · ",r.parallel||"default"," · ",benchWords("人工介入 ","Takeovers ")+(r.interventions||0),r.truncated?benchWords(" · 记录达到上限"," · record limit"):""),
+      r?.parallel==="cooperative"&&r.advisor_metrics&&el("div",{class:"group",id:"benchmark-advisors"},el("strong",{},benchWords("协作顾问记录","Advisor metrics")),["planner","reviewer"].map(role=>{const q=r.advisor_metrics[role]||{};return el("p",{class:"bench-note"},role==="planner"?benchWords("规划","Planner"):benchWords("审查","Reviewer"),"：",benchWords("发起 ","Started ")+(q.launched||0), " / ",benchWords("返回 ","Returned ")+(q.returned||0)," / ",benchWords("采纳 ","Used ")+(q.used||0)," / ",benchWords("响应均值 ","Mean response ")+t(q.returned?Math.round(q.response_total_ms/q.returned):null));})),
       assessment&&el("div",{class:"group",id:"benchmark-assessment"},el("strong",{},status(assessment.status)," ",`${assessment.passed}/${assessment.total}`),el("p",{class:"bench-note"},benchWords("客观失分 ","Failed points ")+assessment.failed," / ",benchWords("待核验 ","Unverified ")+assessment.unverified),(assessment.checks||[]).map(c=>el("p",{class:"bench-note"},c.result==="pass"?"✓ ":c.result==="fail"?"✗ ":"? ",c.label,"：",c.detail))),
       el("div",{class:"bench-controls"},btn(benchWords("人工通过","Pass (manual)"),()=>tell("benchmark-verdict",{index:r.index,pass:true}),!r||r.status==="running","benchmark-pass"),btn(benchWords("人工失败","Fail (manual)"),()=>tell("benchmark-verdict",{index:r.index,pass:false}),!r||r.status==="running","benchmark-fail"),btn(benchmarkCopy?benchWords("已复制","Copied"):benchWords("复制 JSON 报告","Copy JSON report"),()=>tell("benchmark-copy"),!runs.length,"benchmark-copy")),
-      r&&el("p",{class:"bench-note"},r.verdict==null?benchWords("通过率只统计人工验收，不把模型的完成声明当成功。","Only manual verification counts as a pass."):r.verdict?benchWords("人工验收：通过","Manual: pass"):benchWords("人工验收：失败","Manual: fail")),
+      r&&el("p",{class:"bench-note"},r.verdict==null?benchWords("人工验收与客观自动评分分开统计，不把模型自称完成当作成功。","Manual and objective scores are separate; model claims do not prove success."):r.verdict?benchWords("人工验收：通过","Manual: pass"):benchWords("人工验收：失败","Manual: fail")),
       el("div",{class:"bench-timeline",id:"benchmark-timeline"},[...requests,...rows].join("\n")||benchWords("逐请求和逐动作记录将在这里出现。","Requests and desktop steps appear here.")),
       el("p",{class:"bench-note"},benchWords("首响应为模型首个可见动作或回复；动作耗时含等待。记录不保留截图、输入内容或密钥。","First response is the first actionable event or reply. Steps include waits. No screenshots, typed values or keys are recorded."))));
 }
