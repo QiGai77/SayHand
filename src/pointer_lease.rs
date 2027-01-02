@@ -212,7 +212,10 @@ mod tests {
         l.begin(|| (10, 10), LONG);
         assert_eq!(l.on_press(now), Verdict { hide: true, warp: None });
         assert_eq!(l.home(), Some((10, 10)), "the executor still gives it back");
-        l.park();
+        assert!(!l.park(), "physical input wins over a hover park");
+        assert_eq!(l.end(), Some((10, 10)));
+        l.begin(|| (10, 10), LONG);
+        assert!(l.park(), "an uncontested loan can hover");
         assert_eq!(l.on_press(now), Verdict { hide: true, warp: Some((10, 10)) });
         assert_eq!(l.end(), None);
     }
